@@ -122,12 +122,23 @@ def main() -> None:
     p.add_argument("--gamma", type=float, default=config.GREEN_FRACTION)
     p.add_argument("--context-width", type=int, default=config.CONTEXT_WIDTH)
     p.add_argument("--threshold", type=float, default=config.Z_THRESHOLD)
+    p.add_argument("--method", choices=("v0", "calibrated"), default="v0")
+    p.add_argument("--alpha", type=float, help="p-value cutoff for the calibrated detector")
     args = p.parse_args()
+    if args.alpha is not None and (args.method != "calibrated" or not 0 < args.alpha < 1):
+        p.error("--alpha requires --method calibrated and must be between zero and one")
 
     text = args.text if args.text is not None else open(args.file, encoding="utf-8").read()
     cfg = WatermarkConfig(green_fraction=args.gamma, context_width=args.context_width,
                           z_threshold=args.threshold)
-    print(json.dumps(WatermarkDetector.from_pretrained(wm_cfg=cfg).detect(text), indent=2))
+    detector = WatermarkDetector.from_pretrained(wm_cfg=cfg)
+    if args.method == "calibrated":
+        from calibrated import detect_calibrated
+
+        result = detect_calibrated(detector.tokenize(text), detector.vocab_size, cfg, args.alpha)
+    else:
+        result = detector.detect(text)
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

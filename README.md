@@ -8,6 +8,10 @@ This is stage **V0** of a larger study. V0 asks whether we can create and detect
 
 For a step-by-step explanation of the method and the results, see [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
+The [literature review and detector pilot](LITERATURE_REVIEW.md) covers follow-up research and the optional `detect.py --method calibrated` detector for repeated text. The [document round-trip pilot](DOCUMENT_ROUNDTRIP.md) evaluates recovery after DOCX, PDF, and OCR extraction.
+
+The [SemStamp reproduction and OCR boundary pilot](SEMSTAMP_REPRODUCTION.md) gives the C4 detector setup and paired OCR experiment. The [plan review](SEMANTIC_PLAN_REVIEW.md) records the upstream dependencies and related work.
+
 ---
 
 ## How it works (short version)
