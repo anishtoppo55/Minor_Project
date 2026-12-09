@@ -13,15 +13,28 @@ import numpy as np
 import torch
 
 
-def context_seed(previous_tokens: Sequence[int], secret_key: str) -> int:
+HASH_MODES = ("ordered", "min")
+
+
+def _digest64(message: str) -> int:
+    return int.from_bytes(hashlib.sha256(message.encode("utf-8")).digest()[:8], byteorder="big")
+
+
+def context_seed(previous_tokens: Sequence[int], secret_key: str, hash_mode: str = "ordered") -> int:
     """Deterministic 64-bit seed from the secret key and the context tokens.
 
     Uses SHA-256 (not Python's salted hash()) so the value is identical
     across processes, machines and runs.
+
+    "ordered" hashes the whole context in order (V0). "min" keeps the smallest
+    keyed hash of any single context token, so the seed ignores token order and
+    survives edits to the other tokens in the window.
     """
-    message = secret_key + "|" + ",".join(str(int(t)) for t in previous_tokens)
-    digest = hashlib.sha256(message.encode("utf-8")).digest()
-    return int.from_bytes(digest[:8], byteorder="big")
+    if hash_mode not in HASH_MODES:
+        raise ValueError(f"hash_mode must be one of {HASH_MODES}")
+    if hash_mode == "min" and len(previous_tokens):
+        return min(_digest64(f"{secret_key}|{int(t)}") for t in previous_tokens)
+    return _digest64(secret_key + "|" + ",".join(str(int(t)) for t in previous_tokens))
 
 
 def green_list_size(vocab_size: int, green_fraction: float) -> int:
@@ -63,10 +76,10 @@ def is_green(
     return bool(get_green_mask_np(vocab_size, seed, green_fraction)[token_id])
 
 
-def apply_watermark(logits: torch.Tensor, green_mask: torch.Tensor, delta: float) -> torch.Tensor:
+def apply_watermark(logits: torch.Tensor, green_mask: torch.Tensor, delta: float | torch.Tensor) -> torch.Tensor:
     """Return logits with `delta` added to green tokens (input is not mutated).
 
-    `logits` may be [vocab] or [batch, vocab]; `green_mask` must broadcast.
+    `logits` may be [vocab] or [batch, vocab]; `green_mask` and `delta` must broadcast.
     """
     if green_mask.dtype != torch.bool:
         raise TypeError("green_mask must be a boolean tensor")

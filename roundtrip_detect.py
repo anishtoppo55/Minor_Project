@@ -90,7 +90,7 @@ def score_document_groups(
     hits = np.zeros((draws + 1, len(views)), dtype=np.int32)
     observed_green = set()
     for context, followers in memberships.items():
-        seed = context_seed(context, cfg.secret_key)
+        seed = context_seed(context, cfg.secret_key, cfg.hash_mode)
         mask = get_green_mask_np(vocab_size, seed, cfg.green_fraction)
         remaining = np.full(draws, green_size, dtype=np.int32)
         for j, (token, columns) in enumerate(followers.items()):

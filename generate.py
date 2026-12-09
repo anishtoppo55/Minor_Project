@@ -60,6 +60,23 @@ def eos_token_ids(model, tokenizer) -> list[int]:
     return sorted(ids)
 
 
+def entropy_deltas(logits: torch.Tensor, temperature: float, wm_cfg: WatermarkConfig) -> torch.Tensor:
+    """Per-row bias [batch, 1]. With both entropy options off this is just `delta`.
+
+    Entropy is of the model's own next-token distribution (nats). Rows below
+    `entropy_threshold` get no bias; with `entropy_ref` set, the bias scales up to
+    `delta` as entropy rises to that reference.
+    """
+    deltas = torch.full((logits.shape[0], 1), wm_cfg.delta, dtype=logits.dtype, device=logits.device)
+    if wm_cfg.entropy_threshold <= 0 and wm_cfg.entropy_ref <= 0:
+        return deltas
+    log_probs = torch.log_softmax(logits / temperature, dim=-1)
+    entropy = -(log_probs.exp() * log_probs).sum(dim=-1, keepdim=True)
+    if wm_cfg.entropy_ref > 0:
+        deltas = deltas * (entropy / wm_cfg.entropy_ref).clamp(max=1.0)
+    return deltas.masked_fill(entropy < wm_cfg.entropy_threshold, 0.0)
+
+
 def sample_next_token(
     logits: torch.Tensor, temperature: float, top_p: float, generator: torch.Generator | None
 ) -> torch.Tensor:
@@ -135,9 +152,10 @@ def generate_ids(
                 if finished[b]:
                     continue
                 ctx = histories[b][-wm_cfg.context_width:]
-                s = context_seed(ctx, wm_cfg.secret_key)
+                s = context_seed(ctx, wm_cfg.secret_key, wm_cfg.hash_mode)
                 green_masks[b] = get_green_mask(vocab_size, s, wm_cfg.green_fraction, device)
-            logits = apply_watermark(logits, green_masks, wm_cfg.delta)
+            deltas = entropy_deltas(raw_logits, gen_cfg.temperature, wm_cfg)
+            logits = apply_watermark(logits, green_masks, deltas)
 
         if step < gen_cfg.min_new_tokens and len(eos_tensor):
             logits[:, eos_tensor] = float("-inf")
@@ -188,7 +206,7 @@ def _print_debug(step, history, token, raw_logits, mod_logits, green_mask, wm_cf
     line = f"[step {step:3d}] token={token:6d} {tok_str!r:14}"
     if green_mask is not None:
         ctx = history[-wm_cfg.context_width:]
-        s = context_seed(ctx, wm_cfg.secret_key)
+        s = context_seed(ctx, wm_cfg.secret_key, wm_cfg.hash_mode)
         line += (
             f" seed={s:20d} greens={int(green_mask.sum()):6d} is_green={bool(green_mask[token])!s:5}"
             f" logit {raw_logits[token].item():7.3f} -> {mod_logits[token].item():7.3f}"
@@ -235,6 +253,9 @@ def main() -> None:
     p.add_argument("--delta", type=float, default=config.WATERMARK_DELTA)
     p.add_argument("--gamma", type=float, default=config.GREEN_FRACTION)
     p.add_argument("--context-width", type=int, default=config.CONTEXT_WIDTH)
+    p.add_argument("--hash-mode", choices=("ordered", "min"), default=config.HASH_MODE)
+    p.add_argument("--entropy-threshold", type=float, default=config.ENTROPY_THRESHOLD)
+    p.add_argument("--entropy-ref", type=float, default=config.ENTROPY_REF)
     p.add_argument("--max-new-tokens", type=int, default=config.MAX_NEW_TOKENS)
     p.add_argument("--temperature", type=float, default=config.TEMPERATURE)
     p.add_argument("--top-p", type=float, default=config.TOP_P)
@@ -245,7 +266,9 @@ def main() -> None:
 
     model, tokenizer = load_model()
     wm_cfg = None if args.no_watermark else WatermarkConfig(
-        green_fraction=args.gamma, delta=args.delta, context_width=args.context_width
+        green_fraction=args.gamma, delta=args.delta, context_width=args.context_width,
+        hash_mode=args.hash_mode, entropy_threshold=args.entropy_threshold,
+        entropy_ref=args.entropy_ref,
     )
     gen_cfg = GenerationConfig(
         max_new_tokens=args.max_new_tokens, temperature=args.temperature, top_p=args.top_p

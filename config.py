@@ -39,6 +39,9 @@ GREEN_FRACTION = 0.5
 WATERMARK_DELTA = 1.0
 CONTEXT_WIDTH = 4
 Z_THRESHOLD = 4.0  # V0 threshold; must be justified by false-positive analysis
+HASH_MODE = "ordered"
+ENTROPY_THRESHOLD = 0.0
+ENTROPY_REF = 0.0
 
 # ---------------------------------------------------------------------------
 # Generation parameters
@@ -71,8 +74,16 @@ class WatermarkConfig:
     delta: float = WATERMARK_DELTA
     context_width: int = CONTEXT_WIDTH
     z_threshold: float = Z_THRESHOLD
+    # V2 options. Defaults reproduce V0 exactly.
+    hash_mode: str = HASH_MODE  # "ordered" (V0) or "min" (order-insensitive min-hash)
+    entropy_threshold: float = ENTROPY_THRESHOLD  # nats; skip the bias below this entropy (0 = off)
+    entropy_ref: float = ENTROPY_REF  # nats; scale delta by min(1, H / entropy_ref) (0 = off)
 
     def __post_init__(self) -> None:
+        if self.hash_mode not in ("ordered", "min"):
+            raise ValueError("hash_mode must be 'ordered' or 'min'")
+        if self.entropy_threshold < 0 or self.entropy_ref < 0:
+            raise ValueError("entropy_threshold and entropy_ref must be >= 0")
         if not 0.0 < self.green_fraction < 1.0:
             raise ValueError("green_fraction must be in (0, 1)")
         if self.context_width < 1:

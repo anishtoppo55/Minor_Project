@@ -1,0 +1,94 @@
+{
+  "timestamp": "2026-12-09 15:29:33",
+  "model": "/media/anish/HDD PART 1/backup/Anish Backup/college/7 Sem/Minor_7/llm-watermark/models/Qwen2.5-0.5B-Instruct",
+  "model_revision": null,
+  "model_dtype": "torch.float32",
+  "vocab_size": 151936,
+  "python": "3.10.12",
+  "torch": "2.10.0+cpu",
+  "transformers": "5.5.4",
+  "numpy": "2.2.6",
+  "hardware": "x86_64",
+  "device": "cpu",
+  "cuda": null,
+  "experiment_seed": 42,
+  "secret_key": "<redacted>",
+  "watermark": {
+    "green_fraction": 0.5,
+    "delta": 1.0,
+    "context_width": 4,
+    "z_threshold": 4.0,
+    "hash_mode": "ordered",
+    "entropy_threshold": 0.0,
+    "entropy_ref": 0.0
+  },
+  "generation": {
+    "max_new_tokens": 200,
+    "min_new_tokens": 0,
+    "temperature": 0.8,
+    "top_p": 0.95
+  },
+  "cli_args": {
+    "num_prompts": 10,
+    "seeds": 2,
+    "batch_size": 10,
+    "max_new_tokens": 200,
+    "temperature": 0.8,
+    "top_p": 0.95,
+    "delta": 1.0,
+    "gamma": 0.5,
+    "context_width": 4,
+    "threshold": 4.0,
+    "entropy_threshold": 0.5,
+    "attacks": [
+      0.0,
+      0.1,
+      0.3
+    ],
+    "conditions": [
+      "v0",
+      "min",
+      "v0+entropy",
+      "min+entropy"
+    ],
+    "no_ppl": false
+  },
+  "conditions": {
+    "v0": {
+      "green_fraction": 0.5,
+      "delta": 1.0,
+      "context_width": 4,
+      "z_threshold": 4.0,
+      "hash_mode": "ordered",
+      "entropy_threshold": 0.0,
+      "entropy_ref": 0.0
+    },
+    "min": {
+      "green_fraction": 0.5,
+      "delta": 1.0,
+      "context_width": 4,
+      "z_threshold": 4.0,
+      "hash_mode": "min",
+      "entropy_threshold": 0.0,
+      "entropy_ref": 0.0
+    },
+    "v0+entropy": {
+      "green_fraction": 0.5,
+      "delta": 1.0,
+      "context_width": 4,
+      "z_threshold": 4.0,
+      "hash_mode": "ordered",
+      "entropy_threshold": 0.5,
+      "entropy_ref": 0.0
+    },
+    "min+entropy": {
+      "green_fraction": 0.5,
+      "delta": 1.0,
+      "context_width": 4,
+      "z_threshold": 4.0,
+      "hash_mode": "min",
+      "entropy_threshold": 0.5,
+      "entropy_ref": 0.0
+    }
+  }
+}

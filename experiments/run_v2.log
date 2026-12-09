@@ -1,0 +1,67 @@
+Loading /media/anish/HDD PART 1/backup/Anish Backup/college/7 Sem/Minor_7/llm-watermark/models/Qwen2.5-0.5B-Instruct on cpu ...
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<01:46,  2.71it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 768.66it/s]
+  normal seed#0 prompts 0-9: 1944 tokens in 82.6s
+  normal seed#1 prompts 0-9: 1897 tokens in 78.0s
+  wm(delta=1.0, gamma=0.5) seed#0 prompts 0-9: 1935 tokens in 83.3s
+  wm(delta=1.0, gamma=0.5) seed#1 prompts 0-9: 1969 tokens in 83.8s
+  wm(delta=1.0, gamma=0.5) seed#0 prompts 0-9: 1806 tokens in 80.9s
+  wm(delta=1.0, gamma=0.5) seed#1 prompts 0-9: 1923 tokens in 83.5s
+  wm(delta=1.0, gamma=0.5) seed#0 prompts 0-9: 1915 tokens in 82.0s
+  wm(delta=1.0, gamma=0.5) seed#1 prompts 0-9: 1878 tokens in 84.7s
+  wm(delta=1.0, gamma=0.5) seed#0 prompts 0-9: 1871 tokens in 81.8s
+  wm(delta=1.0, gamma=0.5) seed#1 prompts 0-9: 1923 tokens in 84.3s
+
+=== v2 summary ===
+  condition  watermarked  attack_substitution  n  mean_tokens  mean_green_ratio  mean_z  std_z  median_z  detection_rate  mean_ppl  median_ppl  mean_rep3
+        min        False                  0.0 20       188.05             0.490  -0.283  1.305    -0.286            0.00     2.008       2.006      0.073
+        min        False                  0.1 20       188.05             0.478  -0.595  1.359    -0.396            0.00     2.008       2.006      0.073
+        min        False                  0.3 20       188.05             0.478  -0.599  1.078    -0.571            0.00     2.008       2.006      0.073
+        min         True                  0.0 20       182.45             0.589   2.407  1.378     2.143            0.20     2.287       2.195      0.054
+        min         True                  0.1 20       182.45             0.568   1.824  1.109     1.714            0.05     2.287       2.195      0.054
+        min         True                  0.3 20       182.45             0.562   1.652  0.928     1.600            0.00     2.287       2.195      0.054
+min+entropy        False                  0.0 20       188.05             0.490  -0.283  1.305    -0.286            0.00     2.008       2.006      0.073
+min+entropy        False                  0.1 20       188.05             0.493  -0.196  1.327    -0.071            0.00     2.008       2.006      0.073
+min+entropy        False                  0.3 20       188.05             0.492  -0.243  1.134    -0.357            0.00     2.008       2.006      0.073
+min+entropy         True                  0.0 20       185.70             0.583   2.251  1.495     2.143            0.20     2.233       2.169      0.065
+min+entropy         True                  0.1 20       185.70             0.564   1.740  1.481     1.643            0.05     2.233       2.169      0.065
+min+entropy         True                  0.3 20       185.70             0.548   1.291  0.980     1.643            0.00     2.233       2.169      0.065
+         v0        False                  0.0 20       188.05             0.498  -0.065  1.025     0.071            0.00     2.008       2.006      0.073
+         v0        False                  0.1 20       188.05             0.504   0.091  1.041     0.071            0.00     2.008       2.006      0.073
+         v0        False                  0.3 20       188.05             0.504   0.062  0.938    -0.143            0.00     2.008       2.006      0.073
+         v0         True                  0.0 20       191.20             0.613   3.134  1.187     2.857            0.15     2.229       2.181      0.051
+         v0         True                  0.1 20       191.20             0.565   1.776  0.915     1.759            0.00     2.229       2.181      0.051
+         v0         True                  0.3 20       191.20             0.516   0.455  0.856     0.571            0.00     2.229       2.181      0.051
+ v0+entropy        False                  0.0 20       188.05             0.498  -0.065  1.025     0.071            0.00     2.008       2.006      0.073
+ v0+entropy        False                  0.1 20       188.05             0.498  -0.067  0.909    -0.286            0.00     2.008       2.006      0.073
+ v0+entropy        False                  0.3 20       188.05             0.510   0.279  1.156     0.116            0.00     2.008       2.006      0.073
+ v0+entropy         True                  0.0 20       185.65             0.606   2.872  0.962     2.714            0.20     2.189       2.234      0.064
+ v0+entropy         True                  0.1 20       185.65             0.560   1.621  0.771     1.757            0.00     2.189       2.234      0.064
+ v0+entropy         True                  0.3 20       185.65             0.518   0.464  1.161     0.689            0.00     2.189       2.234      0.064
+
+Detection rates (fraction flagged; watermarked=False rows are false positives):
+  condition  watermarked  attack_substitution  detected  detected_calibrated  detected_scan
+        min        False                  0.0      0.00                 0.00           0.00
+        min        False                  0.1      0.00                 0.00           0.00
+        min        False                  0.3      0.00                 0.00           0.00
+        min         True                  0.0      0.20                 0.10           0.05
+        min         True                  0.1      0.05                 0.00           0.00
+        min         True                  0.3      0.00                 0.00           0.00
+min+entropy        False                  0.0      0.00                 0.00           0.00
+min+entropy        False                  0.1      0.00                 0.00           0.00
+min+entropy        False                  0.3      0.00                 0.00           0.00
+min+entropy         True                  0.0      0.20                 0.00           0.05
+min+entropy         True                  0.1      0.05                 0.00           0.00
+min+entropy         True                  0.3      0.00                 0.00           0.00
+         v0        False                  0.0      0.00                 0.00           0.00
+         v0        False                  0.1      0.00                 0.00           0.00
+         v0        False                  0.3      0.00                 0.00           0.00
+         v0         True                  0.0      0.15                 0.15           0.10
+         v0         True                  0.1      0.00                 0.00           0.00
+         v0         True                  0.3      0.00                 0.00           0.00
+ v0+entropy        False                  0.0      0.00                 0.00           0.00
+ v0+entropy        False                  0.1      0.00                 0.00           0.00
+ v0+entropy        False                  0.3      0.00                 0.00           0.00
+ v0+entropy         True                  0.0      0.20                 0.15           0.05
+ v0+entropy         True                  0.1      0.00                 0.00           0.00
+ v0+entropy         True                  0.3      0.00                 0.00           0.05
+Done in 23.5 min.

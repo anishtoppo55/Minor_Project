@@ -10,3 +10,9 @@ venv/
 
 # Generated text (can be large)
 outputs/**/*.jsonl
+
+# Local model weights
+models/
+
+# Separate clone of parthwhy/Minor_Project (its history is already merged into parth-v2)
+Minor_Project/

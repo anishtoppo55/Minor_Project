@@ -97,16 +97,18 @@ def detect_calibrated(
         raise ValueError("vocab_size must be positive")
 
     width = wm_cfg.context_width
-    counts: dict[tuple[int, ...], Counter[int]] = defaultdict(Counter)
+    counts: dict[int, Counter[int]] = defaultdict(Counter)
     for i in range(width, len(token_ids)):
         token = int(token_ids[i])
         if not 0 <= token < vocab_size:
             raise ValueError(f"token id {token} outside vocabulary of size {vocab_size}")
-        counts[tuple(int(t) for t in token_ids[i - width:i])][token] += 1
+        # Group by the effective seed: identical seeds share one green list, which
+        # also covers order-insensitive hash modes where different contexts collide.
+        seed = context_seed(token_ids[i - width:i], wm_cfg.secret_key, wm_cfg.hash_mode)
+        counts[seed][token] += 1
 
     greens = []
-    for context, followers in counts.items():
-        seed = context_seed(context, wm_cfg.secret_key)
+    for seed, followers in counts.items():
         mask = get_green_mask_np(vocab_size, seed, wm_cfg.green_fraction)
         greens.append(tuple(bool(mask[token]) for token in followers))
 
