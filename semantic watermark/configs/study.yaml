@@ -1,0 +1,6 @@
+# Settings used by semwm.evaluation.run_experiments (documented here; the code holds the values).
+semstamp:   {n_bits: 3, lmbd: 0.25, margin: 0.02, max_trials: 100, fallback: accept, key: study key (not stored)}
+ksemstamp:  {k: 8, lmbd: 0.25, margin: 0.02, centroids: official c4-cluster_8_centers.pt, key: study key (not stored)}
+kgw:        {delta: 2.0, gamma: 0.5, context_width: 4, hash_mode: ordered}
+generation: {model: Qwen2.5-0.5B-Instruct, temperature: 0.8, top_p: 0.95, candidate_tokens: 64, sentences: 10}
+detection:  {alpha: 0.01, min_transitions: 4, test: exact binomial on valid transitions}

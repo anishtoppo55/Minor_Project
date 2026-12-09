@@ -1,0 +1,15 @@
+# Semantic watermarking study (CPU). Installed into the parent project's .venv.
+torch==2.10.0            # CPU build: pip install --index-url https://download.pytorch.org/whl/cpu torch==2.10.0
+transformers==5.5.4
+sentence-transformers
+nltk
+scikit-learn
+scipy==1.15.3
+numpy==2.2.6
+pandas==2.3.1
+matplotlib==3.10.5
+python-docx
+pypdf
+reportlab
+rapidocr-onnxruntime     # real OCR without a system tesseract
+pytest==6.2.5            # run with PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
