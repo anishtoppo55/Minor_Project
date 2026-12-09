@@ -1,16 +1,23 @@
-# Context-Dependent Statistical Watermarking for LLM-Generated Text (V0)
+# LLM Text Watermarking and Detection
 
 This project builds a watermark for text written by a large language model (LLM), implemented from scratch. It then measures how well the watermark can be detected and what it costs in text quality.
 
 The watermark is added while the model generates text. No training or fine-tuning is needed. Anyone who holds the secret key can later check a piece of text and get a statistical score saying whether it was watermarked.
 
-This is stage **V0** of a larger study. V0 asks whether we can create and detect the watermark at all, and what the detection vs quality trade-off looks like. Robustness to paraphrasing, PDF conversion and similar changes is left for later stages.
+The original **V0** implementation measures the trade-off between detection and text quality. The follow-up work tests detector calibration on repeated text, recovers watermark evidence after document extraction, and reproduces a sentence-level watermark detector on CPU.
 
 For a step-by-step explanation of the method and the results, see [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
-The [literature review and detector pilot](LITERATURE_REVIEW.md) covers follow-up research and the optional `detect.py --method calibrated` detector for repeated text. The [document round-trip pilot](DOCUMENT_ROUNDTRIP.md) evaluates recovery after DOCX, PDF, and OCR extraction.
+## Research completed
 
-The [SemStamp reproduction and OCR boundary pilot](SEMSTAMP_REPRODUCTION.md) gives the C4 detector setup and paired OCR experiment. The [plan review](SEMANTIC_PLAN_REVIEW.md) records the upstream dependencies and related work.
+| Work | Main finding | Reproduce and inspect |
+|---|---|---|
+| Literature review and plan review | Ranked follow-up candidates by effort and time. The SemStamp plan review identifies upstream code and datasets to reuse and defines the OCR boundary comparison. | [Literature review](LITERATURE_REVIEW.md), [plan review](SEMANTIC_PLAN_REVIEW.md) |
+| Repeat-aware detector | On the periodic synthetic null, V0 falsely flagged 14,485 of 100,000 trials. The conditional detector flagged zero at the nominal V0 cutoff. On the saved Qwen samples, combining repetition weights showed little gain over deduplication. | [Calibration pilot and commands](LITERATURE_REVIEW.md#pilot-reproduction), [saved results](experiments/calibrated_pilot.json) |
+| DOCX, PDF and OCR round trips | On 100 marked passages, fixed reading-order reconstruction raised detections from 8 to 64 for two-column PDF and from 11 to 59 for 150 DPI OCR at a 1% nominal threshold. It also outperformed the calibrated joint search and both external PDF parsers on the controlled two-column fixtures. | [Document pilot and commands](DOCUMENT_ROUNDTRIP.md), [parser comparison](experiments/roundtrip_pdf_parsers.json) |
+| SemStamp CPU reproduction and OCR boundaries | On the released C4 data, detection was 94.7% for clean text and 83.9% after Pegasus paraphrasing at up to 1% empirical false positives. In the separate OCR pilot, reviewed boundaries improved mean scores but changed zero detection decisions across 32 OCR variants. | [SemStamp reproduction and commands](SEMSTAMP_REPRODUCTION.md), [C4 scores](experiments/semstamp_c4_baseline.json), [OCR scores](experiments/semstamp_ocr.json) |
+
+The document results use controlled English layouts and rasterizations. The SemStamp OCR pilot uses eight marked and eight human passages at two resolutions. See the linked reports for sample counts, thresholds, and limitations.
 
 ---
 
@@ -32,7 +39,7 @@ Here G is the number of green tokens, n is the number of tokens scored, and γ i
 
 ---
 
-## Results
+## V0 results
 
 Model: Qwen2.5-0.5B-Instruct on CPU, temperature 0.8, top-p 0.95, γ = 0.5, context width 4, outputs of about 190 tokens. Perplexity is a quality proxy: lower means the text looks more natural to the model.
 
@@ -54,9 +61,8 @@ Model: Qwen2.5-0.5B-Instruct on CPU, temperature 0.8, top-p 0.95, γ = 0.5, cont
 
 **Limits:**
 
-- The 0% false-positive rate comes from 30–100 control samples, so it only shows the true rate is below about 1–3%.
-- Robustness to editing, paraphrasing or document conversion has not been tested.
-- The watermark is **statistically detectable under the tested conditions**. That is not a claim that it cannot be removed.
+- The reported 0% false-positive rates are observed counts from 30–100 unwatermarked controls per run. Larger negative sets are needed to estimate rare false positives.
+- The V0 results above use original text. The [document pilot](DOCUMENT_ROUNDTRIP.md) separately measures V0 detection after DOCX, PDF, and OCR extraction. The paraphrase results use [SemStamp](SEMSTAMP_REPRODUCTION.md).
 
 ---
 
@@ -67,19 +73,23 @@ Minor_Project/
 ├── config.py          # all parameters: model, key, γ, δ, context width, sampling, threshold
 ├── watermark.py       # context_seed, get_green_list, get_green_mask, apply_watermark
 ├── generate.py        # custom batched KV-cache generation loop + CLI
-├── detect.py          # z-score detector + CLI
+├── detect.py          # V0 and calibrated detection CLI
+├── calibrated.py      # repeat-aware conditional scoring
+├── roundtrip_detect.py # calibrated scoring across document reconstructions
 ├── quality.py         # conditional perplexity, 3-gram repetition rate
 ├── evaluate.py        # experiments: baseline, delta, gamma, length, all
+├── evaluate_calibrated.py, evaluate_roundtrip.py, evaluate_semstamp.py
+├── prepare_roundtrip.py, prepare_pdf_baselines.py, prepare_semstamp_ocr.py
 ├── prompts/prompts.txt
-├── tests/             # hashing, partition, detector, generator↔detector tests
-├── experiments/       # CSV results, summaries, metadata, logs, plots/
+├── tests/             # V0, calibration, round-trip, and SemStamp tests
+├── experiments/       # V0 CSVs and plots, follow-up JSON results, OCR helper
 ├── README.md
 └── HOW_IT_WORKS.md
 ```
 
 ---
 
-## How to reproduce
+## How to reproduce V0
 
 ### 1. Requirements
 
@@ -90,7 +100,7 @@ Minor_Project/
 ### 2. Set up the environment
 
 ```bash
-git clone https://github.com/anishtoppo55/Minor_Project.git
+git clone https://github.com/parthwhy/Minor_Project.git
 cd Minor_Project
 
 python3 -m venv .venv
@@ -116,7 +126,7 @@ If no key is set, the code uses the placeholder `CHANGE_THIS_KEY`. The results a
 python -m pytest -q tests
 ```
 
-All 25 tests should pass. They run in a few seconds and do not download the model.
+The full suite contains 40 tests and does not download model weights.
 
 ### 5. Try it on one prompt
 
@@ -134,7 +144,9 @@ python detect.py --file wm.txt
 
 `detect.py` prints JSON with the tokens evaluated, green count, green ratio, z-score, p-value and the final verdict. Use the same `--gamma` and `--context-width` that were used for generation.
 
-### 6. Reproduce all experiments
+To use the repeat-aware detector on the same text, run `python detect.py --file wm.txt --method calibrated --alpha 0.001`. The [calibration report](LITERATURE_REVIEW.md#pilot-reproduction) includes the command for reproducing the full pilot.
+
+### 6. Reproduce the V0 experiments
 
 ```bash
 python evaluate.py baseline --num-prompts 20 --seeds 5    # ~35 min on CPU
@@ -177,8 +189,8 @@ python evaluate.py baseline --num-prompts 4 --seeds 1 --max-new-tokens 60 --delt
 
 ---
 
-## Roadmap
+## Open research questions
 
-- **V1:** adaptive watermark strength, using a larger δ when the model is uncertain (high entropy).
-- **V2:** robustness to TXT/DOCX/PDF conversion, OCR, Unicode/whitespace normalisation, paraphrasing and reordering.
-- **V3:** a watermark designed specifically to survive those transformations.
+- Does repeat-aware weighting improve detection over deduplication on held-out texts with natural repetition, at matched false-positive rates across multiple keys?
+- How much watermark evidence survives real scans and varied document layouts? Compare reading order, OCR character errors, and sentence boundaries on the same source documents.
+- How do token-level and sentence-level watermarks compare on the same generator, documents, and held-out controls?
