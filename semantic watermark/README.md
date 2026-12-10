@@ -191,10 +191,11 @@ Checked against `abehou/SemStamp` commit `97db73d`.
 
 ### Deviations (this is a modified variant, not a bit-exact reproduction)
 
-1. **PRNG for the valid set.** Upstream uses `torch.randperm` on a CUDA generator. That stream cannot be
-   reproduced on CPU, so the valid sets here come from numpy `default_rng`. Generator and detector agree with
-   each other. They do **not** agree with the authors' released watermarked text, so the released data cannot be
-   scored with this code.
+1. **PRNG for the valid set.** Upstream uses `torch.randperm` on a CUDA generator. The valid sets here come
+   from numpy `default_rng` instead. Generator and detector agree with each other, but they do **not** agree with
+   the authors' released watermarked text, so this code cannot score the released data. The CUDA stream *can* be
+   reproduced on CPU: the parent project's `evaluate_semstamp.py` rebuilds the eight official masks from the
+   Philox generator and radix sort and reproduces the published AUROC (99.26% clean, 97.99% Pegasus).
 2. **Secret key.** Upstream has no secret: the hash key `15485863` and LSH seed `1234` are public constants,
    so anyone can forge or strip that watermark. This code accepts `secret_key` and the study uses one.
 3. **Rejection sampling at the trial cap.** In the upstream LSH loop a candidate outside the valid set triggers

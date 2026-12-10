@@ -10,9 +10,10 @@ Faithful pieces (checked against the official source, commit 97db73d):
   * Margin: a candidate is kept only when min_i |cos(embedding, normals[i])| >= margin.
 
 Documented deviations:
-  * The official valid-set permutation uses torch.randperm on a CUDA generator,
-    which is not reproducible on CPU. Here the permutation comes from numpy's
-    default_rng seeded with (hash_key, previous signature). Generator and
+  * The official valid-set permutation uses torch.randperm on a CUDA generator.
+    Here the permutation comes from numpy's default_rng seeded with
+    (hash_key, previous signature). (The CUDA masks can be rebuilt on CPU; see
+    the parent project's evaluate_semstamp.py.) Generator and
     detector agree with each other but NOT with released official watermarked
     text, so the official released data cannot be scored with this partition.
   * `secret_key` replaces the official public constants (hash key and
