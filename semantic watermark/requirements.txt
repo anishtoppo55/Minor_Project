@@ -11,5 +11,6 @@ matplotlib==3.10.5
 python-docx
 pypdf
 reportlab
+gradio==6.33.0           # web app (semwm.app)
 rapidocr-onnxruntime     # real OCR without a system tesseract
 pytest==6.2.5            # run with PYTEST_DISABLE_PLUGIN_AUTOLOAD=1

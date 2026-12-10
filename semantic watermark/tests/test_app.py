@@ -1,0 +1,59 @@
+from pathlib import Path
+
+import pytest
+
+from semwm.app import Settings, check_upload, checks_table, sentences_html, verdict_html
+from semwm.common.config import ENCODER_PATH, EVAL_ENCODER_PATH
+
+
+def test_check_upload_rejects_bad_files(tmp_path):
+    with pytest.raises(ValueError):
+        check_upload(None)
+    bad = tmp_path / "x.exe"; bad.write_bytes(b"x")
+    with pytest.raises(ValueError):
+        check_upload(str(bad))
+    ok = tmp_path / "x.md"; ok.write_text("hello")
+    assert check_upload(str(ok)) == ok
+
+
+def test_verdict_and_sentence_rendering_escape_text():
+    check = {"status": "ok", "detected": True, "valid_transitions": 9, "evaluated_transitions": 10,
+             "expected_ratio": 0.25, "p_value": 1e-5, "z_score": 4.7, "alpha": 0.01}
+    out = verdict_html(check, "<b>doc</b>")
+    assert "Watermark detected" in out and "&lt;b&gt;doc&lt;/b&gt;" in out
+    assert "Inconclusive" in verdict_html({"status": "insufficient_evidence", "evaluated_transitions": 2})
+    rows = [{"sentence": "First <one>.", "region": 1, "valid": None}, {"sentence": "Second.", "region": 3, "valid": True}]
+    html = sentences_html(rows)
+    assert "First &lt;one&gt;." in html and "#d7f5df" in html
+
+
+def test_checks_table_labels():
+    rows = checks_table({"as_saved": {"valid_transitions": 3, "evaluated_transitions": 5, "p_value": 0.1,
+                                      "detected": False},
+                         "attack:reorder_30": {"valid_transitions": 2, "evaluated_transitions": 5, "p_value": 0.3,
+                                               "detected": False},
+                         "ocr": {"status": "skipped"}})
+    assert rows[0][0] == "Watermarked file (as saved)" and rows[1][0] == "Attack: reorder_30" and len(rows) == 2
+
+
+def test_default_settings_are_the_demo_settings():
+    s = Settings()
+    assert (s.n_bits, s.lmbd, s.margin) == (4, 0.25, 0.0)
+
+
+@pytest.mark.skipif(not (Path(ENCODER_PATH).exists() and Path(EVAL_ENCODER_PATH).exists()),
+                    reason="encoders not downloaded")
+def test_engine_check_on_a_plain_document(tmp_path):
+    from semwm.app import Engine
+
+    engine = Engine("app-test-key-123456", device="cpu", workdir=str(tmp_path))
+    doc = tmp_path / "d.md"
+    doc.write_text("# Title\n\nThe sun rises in the east every day. Birds start singing at dawn. "
+                   "People wake up and make breakfast. Children walk to school with friends. "
+                   "Shops open their doors at nine.\n")
+    r = engine.check(str(doc), 4, 0.25, 0.01)
+    assert r["checks"]["as_saved"]["evaluated_transitions"] == 4
+    assert len(r["sentences"]) == 5 and r["sentences"][0]["valid"] is None
+    assert "app-test-key" not in str(r)
+    with pytest.raises(ValueError):
+        Engine("short")

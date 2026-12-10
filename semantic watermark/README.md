@@ -20,10 +20,12 @@ src/semwm/
   documents/     TXT/DOCX/PDF conversion (python-docx, LibreOffice, reportlab, pdftotext, pypdf) and real OCR
   evaluation/    metrics, plots, experiment driver
   rewrite/       watermark and verify your own documents (DOCX/PDF/TXT/MD), CLI: python -m semwm.rewrite
+  app.py         web app (Gradio): add a watermark / check for a watermark
 tests/           unit tests
 scripts/         setup_assets.py (models, NLTK data, official clone), kaggle_watermark.py (submit documents to Kaggle),
                  make_pilot_docs.py, probe_paraphrase_regions.py
-kaggle/          semwm_kaggle.ipynb (experiment run), watermark_document_kernel.py (document watermarking job)
+kaggle/          semwm_kaggle.ipynb (experiment run), watermark_document_kernel.py (document watermarking job),
+                 semwm_app_kaggle.ipynb (web app on a Kaggle GPU), stage_a_pools_kernel.py (sweep Stage A)
 examples/        sample and pilot input documents
 official/        clone of abehou/SemStamp (reference only, git-ignored)
 data/, results/  generated corpora, tables, figures
@@ -77,6 +79,29 @@ development laptop (see Limits). For a quick pipeline check use small settings a
 ../.venv/bin/python -u -m semwm.evaluation.run_experiments generate --num-prompts 2 --sentences 6 \
     --candidates-per-call 4 --semstamp-margin 0 --ksemstamp-margin 0
 ```
+
+## Web app
+
+`semwm.app` is a two-tab web page: **Add watermark** (upload DOCX, PDF, TXT or Markdown; download the watermarked DOCX,
+PDF, TXT and report, with the checks and a side-by-side review) and **Check for watermark** (upload any document;
+verdict, p-value and every sentence coloured by whether its transition is valid). Default settings are the demo
+settings from the replay: 4 LSH bits, lambda 0.25, margin 0.
+
+**On a Kaggle GPU (model stays loaded):** import `kaggle/semwm_app_kaggle.ipynb`, set *GPU T4 x2* and *Internet on*,
+add the secret `SEMWM_KEY` (and optionally `SEMWM_APP_PASSWORD`), and *Run All* in an interactive session. The last
+cell prints a public `gradio.live` link and the login (user `semwm`). The app runs as long as the session runs, so
+keep the notebook open; *Save Version* would stop it when the last cell finishes.
+
+**Locally:** checking is fast on CPU; watermarking works but takes about a minute per sentence with the 0.5B model.
+
+```bash
+export PYTHONPATH=$PWD/src HF_HUB_OFFLINE=1 SEMWM_KEY="$(cat ~/.semwm_key)"
+../.venv/bin/python -m semwm.app            # http://127.0.0.1:7860
+```
+
+Tested in a browser on CPU with an 8-sentence Markdown file: watermark added in 380 s (6 of 7 transitions valid,
+p = 0.0013; original 1/7 and wrong key 0/7 not detected), and the downloaded PDF was detected on the Check tab
+with the same counts.
 
 ## Watermark your own documents
 

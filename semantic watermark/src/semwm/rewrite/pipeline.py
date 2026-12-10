@@ -65,11 +65,13 @@ def assemble(blocks: list[Block], plan: RewritePlan, sentences: list[str]) -> li
 
 def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *, make_generator: Callable,
                    encoder, eval_encoder=None, cfg: RewriteConfig | None = None, paraphraser=None,
-                   log: Callable[[str], None] = print, extra_meta: dict | None = None) -> dict:
+                   log: Callable[[str], None] = print, extra_meta: dict | None = None,
+                   on_sentence: Callable[[int, int], None] | None = None) -> dict:
     """Rewrite `in_path` with a SemStamp watermark and write outputs plus `<stem>.report.json`.
 
     `make_generator(plan)` returns a candidate generator (GroundedGenerator in practice).
     `paraphraser` (LLMParaphraser, optional) adds LLM-paraphrase robustness checks.
+    `on_sentence(done, total)` is called after every accepted sentence (for progress bars).
     """
     cfg = cfg or RewriteConfig()
     in_path, out_dir = Path(in_path), Path(out_dir)
@@ -91,6 +93,8 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
         return plan.facts[j][min(i, len(plan.facts[j]) - 1)]
 
     def progress(index: int, res) -> None:
+        if on_sentence is not None:
+            on_sentence(index + 1, plan.total)
         a = res.attempts[-1]
         if index % 5 == 0 or a.fallback:
             log(f"  sentence {index + 1}/{plan.total}: {res.total_attempts} candidates so far, "
@@ -169,6 +173,8 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
     (out_dir / f"{stem}.report.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     write_side_by_side(fidelity, report, out_dir / f"{stem}.review.md")
     log(f"{in_path.name}: {report['verdict']}  (fallback rate {gen['fallback_rate']:.0%}, {report['seconds']:.0f}s)")
+    report["output_paths"] = {k: str(v) for k, v in outputs.items()}
+    report["review_path"] = str(out_dir / f"{stem}.review.md")
     return report
 
 

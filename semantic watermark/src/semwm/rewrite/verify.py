@@ -48,8 +48,23 @@ def detect_sentence_list(sentences: list[str], encoder, partition, alpha: float 
     return _summary(detect_sentences(sentences, encoder, partition, alpha))
 
 
+def explain_sentences(sentences: list[str], encoder, partition) -> list[dict]:
+    """Per-sentence detail: its LSH region and whether the transition into it is valid.
+
+    The first sentence only seeds the chain (valid = None). In unwatermarked text about
+    `partition.lmbd` of transitions are valid by chance, so single sentences prove nothing.
+    """
+    sentences = [s for s in sentences if s and s.strip()]
+    if not sentences:
+        return []
+    states = [int(x) for x in partition.states(encoder.encode(sentences))]
+    return [{"sentence": s, "region": st,
+             "valid": None if i == 0 else st in partition.valid_states(states[i - 1])}
+            for i, (s, st) in enumerate(zip(sentences, states))]
+
+
 def verify_file(path: str | Path, secret_key: str, encoder, alpha: float = 0.01,
-                roundtrips: tuple[str, ...] = (), cfg: SemStampConfig | None = None) -> dict:
+                roundtrips: tuple[str, ...] = (), cfg: SemStampConfig | None = None, explain: bool = False) -> dict:
     """Detect on the file as read from disk, plus any requested round trips ("pdf", "ocr")."""
     path = Path(path)
     partition = make_partition(encoder, secret_key, cfg)
@@ -77,6 +92,8 @@ def verify_file(path: str | Path, secret_key: str, encoder, alpha: float = 0.01,
                     report["checks"]["ocr"] = detect_sentence_list(
                         chain_sentences(read_document(txt).blocks), encoder, partition, alpha)
     report["verdict"] = verdict(report["checks"]["as_saved"])
+    if explain:
+        report["sentences"] = explain_sentences(chain_sentences(doc.blocks), encoder, partition)
     return report
 
 
