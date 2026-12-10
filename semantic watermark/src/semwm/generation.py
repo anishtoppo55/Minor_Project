@@ -21,16 +21,19 @@ _END = re.compile(r"[.!?][\"')\]]*\s+\S")
 
 
 class SentenceEnd(StoppingCriteria):
-    """Per-row stop: a row is done once it holds one complete sentence plus the start of the next
-    (or ends with sentence punctuation after at least `min_words` words)."""
+    """Per-row stop once the text holds one complete sentence plus the start of the next.
+
+    Like the official SemStamp criterion, the sentence splitter decides (two sentences = done), so a
+    "." inside "Qwen2.5", "+2.0" or "e.g." does not end generation. A cheap regex (punctuation,
+    whitespace, next character) gates the splitter call. Rows that end naturally stop at EOS.
+    """
 
     def __init__(self, tokenizer, prompt_len: int, min_words: int = 3):
         self.tokenizer, self.prompt_len, self.min_words = tokenizer, prompt_len, min_words
 
     def __call__(self, input_ids, scores, **kwargs):
         texts = self.tokenizer.batch_decode(input_ids[:, self.prompt_len:], skip_special_tokens=True)
-        done = [bool(_END.search(t.strip())) or (t.rstrip()[-1:] in ".!?" and len(t.split()) >= self.min_words)
-                for t in texts]
+        done = [bool(_END.search(t.strip())) and len(split_sentences(" ".join(t.split()))) >= 2 for t in texts]
         return torch.tensor(done, dtype=torch.bool, device=input_ids.device)
 
 

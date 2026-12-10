@@ -80,3 +80,36 @@ def test_stop_reason_recorded_for_trial_cap(encoder):
     res = generate_document(FixedGenerator(["Same sentence again and again."]), encoder, p, 8,
                             max_trials=4, fallback="stop", candidates_per_call=2)
     assert res.stop_reason == "max_trials"
+
+
+class _Tok:
+    def __init__(self, texts):
+        self.texts = texts
+
+    def batch_decode(self, ids, skip_special_tokens=True):
+        return self.texts
+
+
+@pytest.mark.parametrize("text,stop", [
+    ("The model is Qwen2.", False),                 # a decimal is still being written
+    ("The model is Qwen2.5 and it", False),
+    ("Bias of exactly +2.", False),
+    ("We use it, e.g. for tests", False),           # abbreviation, not a sentence end
+    ("See Fig. 2 and Smith et al. for more", False),
+    ("This is one sentence. And", True),            # next sentence has started
+    ("Short. Next one here", True),
+])
+def test_sentence_end_does_not_stop_inside_numbers(text, stop):
+    import torch
+    from semwm.generation import SentenceEnd
+
+    crit = SentenceEnd(_Tok([text]), prompt_len=0)
+    assert bool(crit(torch.zeros((1, 3), dtype=torch.long), None)[0]) is stop
+
+
+def test_splitter_keeps_abbreviations_and_decimals_inside_sentences():
+    from semwm.common.text import split_sentences
+
+    assert split_sentences("We use it, e.g. for tests. Then more.") == ["We use it, e.g. for tests.", "Then more."]
+    assert split_sentences("See Fig. 2 for details. Smith et al. agree.") == ["See Fig. 2 for details.", "Smith et al. agree."]
+    assert split_sentences("It costs 2.5 dollars. Next one.") == ["It costs 2.5 dollars.", "Next one."]

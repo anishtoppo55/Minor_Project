@@ -12,6 +12,25 @@ os.environ.setdefault("NLTK_DATA", str(NLTK_DIR))
 
 _FALLBACK_SPLIT = re.compile(r"(?<=[.!?])[\"')\]]*\s+(?=[\"'(\[]*[A-Z0-9])")
 _punkt_ok: bool | None = None
+_punkt = None
+# Abbreviations that NLTK's English punkt model splits after ("e.g." | "for tests").
+# "etc." and "no." are left out because they often end a sentence.
+ABBREVIATIONS = {"e.g", "i.e", "fig", "figs", "al", "vs", "cf", "approx", "eq", "eqs", "sec", "dr", "mr", "ms", "prof"}
+
+
+def _tokenizer():
+    global _punkt
+    if _punkt is None:
+        try:
+            from nltk.tokenize import PunktTokenizer
+
+            _punkt = PunktTokenizer("english")
+            _punkt._params.abbrev_types.update(ABBREVIATIONS)
+        except (ImportError, LookupError, OSError):
+            from nltk.tokenize import sent_tokenize
+
+            _punkt = type("_Plain", (), {"tokenize": staticmethod(sent_tokenize)})()
+    return _punkt
 
 
 def punkt_available() -> bool:
@@ -33,9 +52,7 @@ def split_sentences(text: str, method: str = "nltk") -> list[str]:
     if not text:
         return []
     if method == "nltk" and punkt_available():
-        from nltk.tokenize import sent_tokenize
-
-        return [s.strip() for s in sent_tokenize(text) if s.strip()]
+        return [s.strip() for s in _tokenizer().tokenize(text) if s.strip()]
     return [s.strip() for s in _FALLBACK_SPLIT.split(text) if s.strip()]
 
 
