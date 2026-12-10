@@ -1,6 +1,7 @@
 """Download everything the study needs that is not stored in git.
 
     python "semantic watermark/scripts/setup_assets.py"
+    python "semantic watermark/scripts/setup_assets.py" --generator Qwen/Qwen2.5-3B-Instruct --skip-official
 
 Puts models in <repo>/models/ and clones the official SemStamp repository
 (pinned commit, used for its k-means centroids and as a reference) into
@@ -29,10 +30,13 @@ HF_MODELS = {
 }
 
 
-def download_models() -> None:
+def download_models(extra_generators: tuple[str, ...] = ()) -> None:
     from huggingface_hub import snapshot_download
 
-    for folder, (repo, patterns) in HF_MODELS.items():
+    models = dict(HF_MODELS)
+    for repo in extra_generators:
+        models[repo.split("/")[-1]] = (repo, ["*.json", "*.safetensors", "*.txt"])
+    for folder, (repo, patterns) in models.items():
         target = MODELS / folder
         if (target / "config.json").exists():
             print(f"ok   {folder}")
@@ -64,6 +68,15 @@ def clone_official() -> None:
 
 
 if __name__ == "__main__":
-    download_models()
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--generator", action="append", default=[],
+                    help="extra Hugging Face generation model, saved as models/<name> (repeatable)")
+    ap.add_argument("--skip-official", action="store_true",
+                    help="skip the official SemStamp clone (only k-SemStamp experiments need it)")
+    a = ap.parse_args()
+    download_models(tuple(a.generator))
     download_nltk()
-    clone_official()
+    if not a.skip_official:
+        clone_official()

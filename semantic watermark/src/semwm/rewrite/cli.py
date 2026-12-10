@@ -1,0 +1,121 @@
+"""Command line for watermarking and verifying documents.
+
+    python -m semwm.rewrite watermark report.docx --out-dir out/
+    python -m semwm.rewrite verify out/report.watermarked.docx --roundtrip pdf ocr
+
+The secret key is read from the SEMWM_KEY environment variable, or from the file
+given with --key-file. It is never printed or written; reports store only a short
+fingerprint (key_id).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from ..common import config as C
+
+
+def load_key(key_file: str | None) -> str:
+    if key_file:
+        key = Path(key_file).read_text(encoding="utf-8").strip()
+    else:
+        key = os.environ.get("SEMWM_KEY", "").strip()
+    if len(key) < 12:
+        sys.exit("Set a secret key of at least 12 characters in SEMWM_KEY or pass --key-file.")
+    return key
+
+
+def cmd_watermark(args) -> None:
+    from ..attacks.paraphrase import LLMParaphraser
+    from ..encoders.sentence_encoder import SentenceEncoder
+    from ..generation import load_lm
+    from .grounded import GroundedGenerator
+    from .pipeline import RewriteConfig, watermark_file
+
+    key = load_key(args.key_file)
+    cfg = RewriteConfig(margin=args.margin, max_trials=args.max_trials, candidates_per_call=args.candidates,
+                        min_similarity=args.min_similarity, alpha=args.alpha, write_pdf=not args.no_pdf)
+    model_path = args.model or C.GENERATOR_PATH
+    model, tok = load_lm(model_path, device=args.device)
+    encoder = SentenceEncoder(C.ENCODER_PATH, device=args.device)
+    eval_encoder = SentenceEncoder(C.EVAL_ENCODER_PATH, device=args.device)
+    paraphraser = LLMParaphraser(model, tok, seed=3) if args.paraphrase_check else None
+    print(f"generator {Path(model_path).name} on {next(model.parameters()).device}", flush=True)
+
+    def make_generator(plan):
+        return GroundedGenerator(model, tok, plan, eval_encoder=eval_encoder, min_similarity=args.min_similarity,
+                                 temperature=args.temperature, seed=args.seed)
+
+    inputs = [Path(p) for p in args.inputs]
+    summary = []
+    for path in inputs:
+        try:
+            r = watermark_file(path, args.out_dir, key, make_generator=make_generator, encoder=encoder,
+                               eval_encoder=eval_encoder, cfg=cfg, paraphraser=paraphraser,
+                               extra_meta={"generator": Path(model_path).name})
+            summary.append({"file": path.name, "verdict": r["verdict"],
+                            "fallback_rate": r["generation"]["fallback_rate"], "seconds": r["seconds"]})
+        except Exception as exc:
+            print(f"{path.name}: FAILED: {exc}", flush=True)
+            summary.append({"file": path.name, "error": str(exc)})
+    Path(args.out_dir, "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
+
+def cmd_verify(args) -> None:
+    from ..encoders.sentence_encoder import SentenceEncoder
+    from .verify import verify_file
+
+    key = load_key(args.key_file)
+    encoder = SentenceEncoder(C.ENCODER_PATH, device=args.device)
+    for path in args.files:
+        report = verify_file(path, key, encoder, alpha=args.alpha, roundtrips=tuple(args.roundtrip))
+        print(f"{Path(path).name}: {report['verdict']}")
+        for name, check in report["checks"].items():
+            if name != "as_saved":
+                print(f"  {name}: " + (f"{check['valid_transitions']}/{check['evaluated_transitions']} valid, "
+                                       f"p = {check['p_value']:.2e}, detected = {check['detected']}"
+                                       if "p_value" in check else check.get("status", "")))
+        if args.json:
+            out = Path(path).with_suffix(".verify.json")
+            out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+            print(f"  report: {out}")
+
+
+def main(argv=None) -> None:
+    p = argparse.ArgumentParser(prog="python -m semwm.rewrite", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    w = sub.add_parser("watermark", help="rewrite documents with a SemStamp watermark")
+    w.add_argument("inputs", nargs="+", help=".docx, .pdf, .txt or .md files")
+    w.add_argument("--out-dir", default="watermarked")
+    w.add_argument("--model", help="generation model folder (default: models/Qwen2.5-0.5B-Instruct)")
+    w.add_argument("--device", default="auto")
+    w.add_argument("--margin", type=float, default=0.02)
+    w.add_argument("--max-trials", type=int, default=100)
+    w.add_argument("--candidates", type=int, default=16, help="candidates generated per batch")
+    w.add_argument("--temperature", type=float, default=0.9)
+    w.add_argument("--min-similarity", type=float, default=0.5)
+    w.add_argument("--alpha", type=float, default=0.01)
+    w.add_argument("--seed", type=int, default=0)
+    w.add_argument("--no-pdf", action="store_true")
+    w.add_argument("--paraphrase-check", action="store_true", help="also test LLM paraphrase P1/P2 (slow on CPU)")
+    w.add_argument("--key-file")
+    w.set_defaults(func=cmd_watermark)
+    v = sub.add_parser("verify", help="check documents for the watermark")
+    v.add_argument("files", nargs="+")
+    v.add_argument("--roundtrip", nargs="*", default=[], choices=["pdf", "ocr"])
+    v.add_argument("--alpha", type=float, default=0.01)
+    v.add_argument("--device", default="auto")
+    v.add_argument("--json", action="store_true", help="write <file>.verify.json")
+    v.add_argument("--key-file")
+    v.set_defaults(func=cmd_verify)
+    args = p.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

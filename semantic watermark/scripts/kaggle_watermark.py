@@ -1,0 +1,208 @@
+"""Watermark documents on a Kaggle GPU from your own machine, then verify them locally.
+
+    python scripts/kaggle_watermark.py submit report.docx notes.pdf --wait
+    python scripts/kaggle_watermark.py status
+    python scripts/kaggle_watermark.py download
+
+`submit` uploads the files as a private Kaggle dataset, pushes
+kaggle/watermark_document_kernel.py as a private GPU notebook that uses it, and
+with --wait polls until it ends, downloads the outputs and verifies them here.
+
+Requirements:
+  * `pip install kaggle` and an API token in ~/.kaggle/kaggle.json (Kaggle -> Settings -> API).
+  * The same secret key on both sides: SEMWM_KEY in your environment here, and a Kaggle
+    secret named SEMWM_KEY attached to the notebook. The first run stops with a message
+    until you attach it: open the notebook on kaggle.com, Add-ons -> Secrets, attach, run again.
+  * --dry-run prints the files and commands without contacting Kaggle.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+SEM_ROOT = Path(__file__).resolve().parents[1]
+KERNEL_FILE = SEM_ROOT / "kaggle" / "watermark_document_kernel.py"
+SUPPORTED = (".docx", ".pdf", ".txt", ".md")
+DATASET_SLUG = "semwm-input"
+KERNEL_SLUG = "semwm-watermark"
+
+
+def kaggle_username() -> str:
+    if os.environ.get("KAGGLE_USERNAME"):
+        return os.environ["KAGGLE_USERNAME"]
+    cfg = Path(os.environ.get("KAGGLE_CONFIG_DIR", Path.home() / ".kaggle")) / "kaggle.json"
+    if not cfg.exists():
+        sys.exit(f"No Kaggle API token at {cfg}. Create one on kaggle.com -> Settings -> API -> Create New Token.")
+    return json.loads(cfg.read_text())["username"]
+
+
+def dataset_metadata(user: str) -> dict:
+    return {"title": DATASET_SLUG, "id": f"{user}/{DATASET_SLUG}", "licenses": [{"name": "CC0-1.0"}]}
+
+
+def kernel_metadata(user: str) -> dict:
+    return {"id": f"{user}/{KERNEL_SLUG}", "title": KERNEL_SLUG, "code_file": KERNEL_FILE.name,
+            "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True,
+            "enable_internet": True, "dataset_sources": [f"{user}/{DATASET_SLUG}"],
+            "competition_sources": [], "kernel_sources": []}
+
+
+def build_dirs(files: list[Path], settings: dict, user: str, root: Path) -> tuple[Path, Path]:
+    """Folders that `kaggle datasets create/version` and `kaggle kernels push` upload."""
+    data_dir, kernel_dir = root / "dataset", root / "kernel"
+    data_dir.mkdir(parents=True)
+    kernel_dir.mkdir(parents=True)
+    names = set()
+    for f in files:
+        if f.suffix.lower() not in SUPPORTED:
+            raise ValueError(f"{f.name}: unsupported format (use {', '.join(SUPPORTED)})")
+        if f.name in names:
+            raise ValueError(f"two input files are both called {f.name}")
+        names.add(f.name)
+        shutil.copy2(f, data_dir / f.name)
+    if settings:
+        (data_dir / "semwm_settings.json").write_text(json.dumps(settings, indent=2))
+    (data_dir / "dataset-metadata.json").write_text(json.dumps(dataset_metadata(user), indent=2))
+    shutil.copy2(KERNEL_FILE, kernel_dir / KERNEL_FILE.name)
+    (kernel_dir / "kernel-metadata.json").write_text(json.dumps(kernel_metadata(user), indent=2))
+    return data_dir, kernel_dir
+
+
+def parse_settings(pairs: list[str]) -> dict:
+    out = {}
+    for pair in pairs:
+        k, _, v = pair.partition("=")
+        if not _:
+            raise ValueError(f"--set expects key=value, got {pair!r}")
+        try:
+            out[k] = json.loads(v)
+        except json.JSONDecodeError:
+            out[k] = v
+    return out
+
+
+def run(cmd: list[str], dry: bool, check: bool = True) -> subprocess.CompletedProcess | None:
+    print("+", " ".join(cmd), flush=True)
+    if dry:
+        return None
+    return subprocess.run(cmd, check=check, capture_output=True, text=True)
+
+
+def dataset_exists(user: str) -> bool:
+    proc = subprocess.run(["kaggle", "datasets", "status", f"{user}/{DATASET_SLUG}"], capture_output=True, text=True)
+    return proc.returncode == 0 and "ready" in proc.stdout.lower()
+
+
+def wait_dataset_ready(user: str, timeout: int = 600) -> None:
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if dataset_exists(user):
+            return
+        time.sleep(10)
+    sys.exit("Dataset did not become ready in time; check kaggle.com and run `submit` again.")
+
+
+def kernel_status(user: str) -> str:
+    proc = subprocess.run(["kaggle", "kernels", "status", f"{user}/{KERNEL_SLUG}"], capture_output=True, text=True)
+    text = (proc.stdout + proc.stderr).lower()
+    for state in ("complete", "error", "cancel", "running", "queued"):
+        if state in text:
+            return state
+    return text.strip() or "unknown"
+
+
+def cmd_submit(args) -> None:
+    files = [Path(f).resolve() for f in args.files]
+    for f in files:
+        if not f.exists():
+            sys.exit(f"{f} not found")
+    if not args.dry_run and not shutil.which("kaggle"):
+        sys.exit("The kaggle command is not installed: pip install kaggle")
+    user = args.user or kaggle_username()
+    with tempfile.TemporaryDirectory() as tmp:
+        data_dir, kernel_dir = build_dirs(files, parse_settings(args.set), user, Path(tmp))
+        print(f"dataset {user}/{DATASET_SLUG}: {', '.join(p.name for p in data_dir.iterdir())}")
+        if not args.dry_run and dataset_exists(user):
+            run(["kaggle", "datasets", "version", "-p", str(data_dir), "-m", "semwm input", "--dir-mode", "zip"], False)
+        else:
+            run(["kaggle", "datasets", "create", "-p", str(data_dir), "--dir-mode", "zip"], args.dry_run)
+        if not args.dry_run:
+            wait_dataset_ready(user)
+        run(["kaggle", "kernels", "push", "-p", str(kernel_dir)], args.dry_run)
+    print(f"Notebook: https://www.kaggle.com/code/{user}/{KERNEL_SLUG}")
+    if args.wait and not args.dry_run:
+        wait_and_download(user, Path(args.out), args.poll)
+
+
+def wait_and_download(user: str, out: Path, poll: int) -> None:
+    t0 = time.time()
+    time.sleep(30)
+    while True:
+        state = kernel_status(user)
+        print(f"[{time.time() - t0:5.0f}s] {state}", flush=True)
+        if state in ("complete", "error", "cancel"):
+            break
+        time.sleep(poll)
+    download(user, out)
+    if state != "complete":
+        sys.exit(f"Kaggle run ended with status {state!r}; see the log in {out} or on kaggle.com.")
+    verify(out)
+
+
+def download(user: str, out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    run(["kaggle", "kernels", "output", f"{user}/{KERNEL_SLUG}", "-p", str(out)], False, check=False)
+    print(f"downloaded to {out}")
+
+
+def verify(out: Path) -> None:
+    docs = sorted(out.rglob("*.watermarked.docx"))
+    if not docs:
+        print("No watermarked documents in the download.")
+        return
+    if not os.environ.get("SEMWM_KEY"):
+        print("Set SEMWM_KEY to verify locally:  python -m semwm.rewrite verify " + " ".join(map(str, docs)))
+        return
+    env = dict(os.environ, PYTHONPATH=str(SEM_ROOT / "src"))
+    subprocess.run([sys.executable, "-m", "semwm.rewrite", "verify", *map(str, docs), "--roundtrip", "pdf", "--json"],
+                   env=env, check=False)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("submit")
+    s.add_argument("files", nargs="+")
+    s.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                   help="override a setting, e.g. --set margin=0.01 --set model=Qwen/Qwen2.5-1.5B-Instruct")
+    s.add_argument("--wait", action="store_true", help="wait for the run, download and verify")
+    s.add_argument("--out", default="kaggle_output")
+    s.add_argument("--poll", type=int, default=60)
+    s.add_argument("--user")
+    s.add_argument("--dry-run", action="store_true")
+    st = sub.add_parser("status")
+    st.add_argument("--user")
+    d = sub.add_parser("download")
+    d.add_argument("--out", default="kaggle_output")
+    d.add_argument("--user")
+    args = p.parse_args()
+    if args.cmd == "submit":
+        cmd_submit(args)
+    elif args.cmd == "status":
+        print(kernel_status(args.user or kaggle_username()))
+    else:
+        out = Path(args.out)
+        download(args.user or kaggle_username(), out)
+        verify(out)
+
+
+if __name__ == "__main__":
+    main()

@@ -19,9 +19,12 @@ src/semwm/
                  simulated OCR noise
   documents/     TXT/DOCX/PDF conversion (python-docx, LibreOffice, reportlab, pdftotext, pypdf) and real OCR
   evaluation/    metrics, plots, experiment driver
+  rewrite/       watermark and verify your own documents (DOCX/PDF/TXT/MD), CLI: python -m semwm.rewrite
 tests/           unit tests
-scripts/         setup_assets.py (models, NLTK data, official clone)
-kaggle/          semwm_kaggle.ipynb (GPU run)
+scripts/         setup_assets.py (models, NLTK data, official clone), kaggle_watermark.py (submit documents to Kaggle),
+                 make_pilot_docs.py, probe_paraphrase_regions.py
+kaggle/          semwm_kaggle.ipynb (experiment run), watermark_document_kernel.py (document watermarking job)
+examples/        sample and pilot input documents
 official/        clone of abehou/SemStamp (reference only, git-ignored)
 data/, results/  generated corpora, tables, figures
 ```
@@ -74,6 +77,64 @@ development laptop (see Limits). For a quick pipeline check use small settings a
 ../.venv/bin/python -u -m semwm.evaluation.run_experiments generate --num-prompts 2 --sentences 6 \
     --candidates-per-call 4 --semstamp-margin 0 --ksemstamp-margin 0
 ```
+
+## Watermark your own documents
+
+`semwm.rewrite` rewrites a document with a SemStamp watermark and verifies it.
+
+```bash
+export PYTHONPATH=$PWD/src HF_HUB_OFFLINE=1 SEMWM_KEY="a long private key, kept secret"
+../.venv/bin/python -m semwm.rewrite watermark report.docx --out-dir out/      # needs a GPU to be practical
+../.venv/bin/python -m semwm.rewrite verify out/report.watermarked.docx --roundtrip pdf ocr
+```
+
+**How it works.** SemStamp's mark lives in sentence meaning and is built to survive paraphrase, so
+paraphrasing a sentence almost never moves it into a valid region (`scripts/probe_paraphrase_regions.py`:
+9 of 14 sentences had no usable paraphrase). The document is therefore *rewritten with the source as
+grounding*: for each paragraph the model writes the same number of sentences, sentence by sentence, and the
+official SemStamp rejection sampler keeps a candidate whose LSH signature is valid and passes the margin.
+Meaning is preserved per paragraph, not per sentence.
+
+* **Inputs:** `.docx` (rewritten in place: styles, tables, images, headers and footers are kept), `.pdf`, `.txt`, `.md`
+  (layout is not kept; output is a new plain DOCX).
+* **Which sentences carry the mark:** sentences of at least 4 words ending in `.`, `!` or `?` inside prose paragraphs
+  (`rewrite/chain.py`). Headings, tables, captions, lists of fragments and code are copied unchanged and carry no mark.
+* **Candidate filters:** single complete sentence; does not merge with the previous sentence when re-split; not a repeat;
+  no number that is absent from the source paragraph; similarity to the source paragraph of at least 0.5.
+  If no usable candidate appears within 100 tries, the source sentence is kept and counted as a fallback.
+* **Outputs per document:** `*.watermarked.docx|pdf|txt`, `*.report.json` and `*.review.md`
+  (source and rewrite side by side, paragraphs with low similarity or missing numbers marked CHECK).
+* **The report contains:** detection on the saved DOCX read back from disk, the PDF text, the source document
+  (negative control), a wrong key (negative control), reorder/delete/synonym/simulated-OCR attacks, optional LLM
+  paraphrase P1/P2, fallback rate, paragraph similarity, file SHA-256 hashes, and a key fingerprint. The key itself is never written.
+
+**Read the rewrite before using it.** A small model can drop or change facts. The number check catches only invented numbers.
+
+**First CPU result** (`examples/sample_solar.md`, 6 sentences, Qwen2.5-0.5B, margin 0.02, cap lowered to 48 candidates):
+115 of 158 candidates failed the margin, 3 landed in an invalid region, 34 were filtered; 2 of 5 constrained sentences
+fell back, so only 3 of 5 transitions were valid (p = 0.10, not detected). Paragraph similarity was 0.90, yet the rewrite
+reversed one fact ("efficiency improves as the temperature increases") and added a clause. Similarity does not catch
+this; the review file is the safeguard. Six sentences is also too short: every transition must be valid below about
+ten sentences.
+
+### On Kaggle from your machine
+
+```bash
+pip install kaggle                       # plus an API token in ~/.kaggle/kaggle.json
+export SEMWM_KEY="the same long private key"
+../.venv/bin/python scripts/kaggle_watermark.py submit report.docx --wait
+```
+
+`submit` uploads the files as a private dataset `semwm-input`, pushes `kaggle/watermark_document_kernel.py` as a private
+GPU notebook `semwm-watermark` (default model Qwen2.5-3B-Instruct, official settings), waits, downloads the outputs to
+`kaggle_output/` and verifies them locally. Settings can be overridden with `--set margin=0.01 --set candidates=32`.
+
+The key must also be a Kaggle secret. The first run stops with a message: open the notebook on kaggle.com, use
+*Add-ons -> Secrets* to add `SEMWM_KEY` and attach it to the notebook, then run `submit` again.
+
+**Pilot.** `examples/pilot/` holds five documents of about 30 sentences (three Markdown, one DOCX, one PDF) built by
+`scripts/make_pilot_docs.py`. Run them first and read `fallback_rate` in each report:
+`scripts/kaggle_watermark.py submit examples/pilot/* --wait`.
 
 ## How it follows the official code
 

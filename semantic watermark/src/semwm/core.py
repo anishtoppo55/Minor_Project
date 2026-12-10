@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Protocol, Sequence
+from typing import Callable, Protocol, Sequence
 
 import numpy as np
 
@@ -147,12 +147,19 @@ class GenerationResult:
 
 def generate_document(generator: CandidateGenerator, encoder, partition: Partition | None, n_sentences: int,
                       max_trials: int = 100, fallback: str = "accept", candidates_per_call: int = 4,
-                      max_empty_calls: int = 3) -> GenerationResult:
+                      max_empty_calls: int = 3,
+                      fallback_text: Callable[[int, list[str]], str] | None = None,
+                      progress: Callable[[int, "GenerationResult"], None] | None = None) -> GenerationResult:
     """Generate `n_sentences` sentences; `partition=None` gives an unwatermarked control.
 
     Every candidate is recorded. After `max_trials` failures for one sentence the
     configured fallback is applied and counted: "accept" keeps the last usable
     candidate (flagged as a fallback), "stop" ends the document early.
+
+    `fallback_text(index, sentences_so_far)` supplies a replacement sentence when no
+    usable candidate exists at all (document rewriting passes the source sentence),
+    so the document is completed instead of stopped. Those sentences are flagged too.
+    `progress(index, result)` is called after each accepted sentence.
     """
     if fallback not in ("accept", "stop"):
         raise ValueError("fallback must be 'accept' or 'stop'")
@@ -160,6 +167,14 @@ def generate_document(generator: CandidateGenerator, encoder, partition: Partiti
     result = GenerationResult(sentences=[])
     prev_state: int | None = None
     empty_streak = 0
+
+    def use_fallback(index: int, trial: int, text: str) -> None:
+        nonlocal prev_state
+        state = int(partition.states(encoder.encode([text]))[0]) if partition is not None else None
+        valid = None if partition is None or index == 0 else state in partition.valid_states(prev_state)
+        result.attempts.append(Attempt(index, trial, text, state, valid, None, True, fallback=True))
+        result.sentences.append(text)
+        prev_state = state
 
     while len(result.sentences) < n_sentences:
         index = len(result.sentences)
@@ -173,8 +188,15 @@ def generate_document(generator: CandidateGenerator, encoder, partition: Partiti
             usable = [c for c in cands if c and c.strip()]
             empty_streak = 0 if usable else empty_streak + 1
             if empty_streak >= max_empty_calls:
-                result.stopped_early, result.stop_reason = True, "no_usable_candidates"
                 result.attempts += [Attempt(index, trial + 1 + i, c or "", None, None, None, False) for i, c in enumerate(cands)]
+                trial += len(cands)
+                if fallback_text is not None:
+                    result.fallback_count += 1
+                    use_fallback(index, trial, fallback_text(index, list(result.sentences)))
+                    empty_streak = 0
+                    accepted = True
+                    break
+                result.stopped_early, result.stop_reason = True, "no_usable_candidates"
                 break
             states = margins = None
             if partition is not None and usable and index > 0:
@@ -219,9 +241,14 @@ def generate_document(generator: CandidateGenerator, encoder, partition: Partiti
                     result.sentences.append(cand)
                     prev_state = state
                     break
+                if fallback_text is not None:
+                    use_fallback(index, trial, fallback_text(index, list(result.sentences)))
+                    break
                 result.stopped_early, result.stop_reason = True, "max_trials"
                 break
         if result.stopped_early:
             break
+        if progress is not None:
+            progress(len(result.sentences) - 1, result)
     result.seconds = time.time() - t0
     return result
