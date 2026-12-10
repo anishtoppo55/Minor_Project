@@ -90,18 +90,22 @@ export PYTHONPATH=$PWD/src HF_HUB_OFFLINE=1 SEMWM_KEY="a long private key, kept 
 
 **How it works.** SemStamp's mark lives in sentence meaning and is built to survive paraphrase, so
 paraphrasing a sentence almost never moves it into a valid region (`scripts/probe_paraphrase_regions.py`:
-9 of 14 sentences had no usable paraphrase). The document is therefore *rewritten with the source as
-grounding*: for each paragraph the model writes the same number of sentences, sentence by sentence, and the
-official SemStamp rejection sampler keeps a candidate whose LSH signature is valid and passes the margin.
-Meaning is preserved per paragraph, not per sentence.
+9 of 14 sentences had no usable paraphrase). The document is therefore rewritten *fact by fact*: every source
+sentence of a paragraph is a fact, each rewritten sentence restates exactly one fact, and the order inside the
+paragraph is free. Each batch of candidates targets one uncovered fact (round robin), and the official SemStamp
+rejection sampler keeps the first candidate whose LSH signature is valid and passes the margin. Different facts
+fall in different regions, which gives the sampler real choices. The prompt shows the paragraph and the one fact
+and does not depend on earlier output, so offline candidate pools (sweep Stage A) match what an online run draws.
 
 * **Inputs:** `.docx` (rewritten in place: styles, tables, images, headers and footers are kept), `.pdf`, `.txt`, `.md`
   (layout is not kept; output is a new plain DOCX).
 * **Which sentences carry the mark:** sentences of at least 4 words ending in `.`, `!` or `?` inside prose paragraphs
   (`rewrite/chain.py`). Headings, tables, captions, lists of fragments and code are copied unchanged and carry no mark.
-* **Candidate filters:** single complete sentence; does not merge with the previous sentence when re-split; not a repeat;
-  no number that is absent from the source paragraph; similarity to the source paragraph of at least 0.5.
-  If no usable candidate appears within 100 tries, the source sentence is kept and counted as a fallback.
+* **Candidate filters:** single complete sentence; not a verbatim copy of the source sentence (a copy keeps the
+  original's region, so the unwatermarked source would partly test positive); does not merge with the previous
+  sentence when re-split; not a repeat; no number that is absent from the source paragraph; similarity to the fact it restates of at least 0.6.
+  Rejection reasons are counted in the report (`filter_reasons`). If no valid candidate appears within 100 tries,
+  the source sentence of an uncovered fact is kept and counted as a fallback.
 * **Outputs per document:** `*.watermarked.docx|pdf|txt`, `*.report.json` and `*.review.md`
   (source and rewrite side by side, paragraphs with low similarity or missing numbers marked CHECK).
 * **The report contains:** detection on the saved DOCX read back from disk, the PDF text, the source document
@@ -135,6 +139,29 @@ The key must also be a Kaggle secret. The first run stops with a message: open t
 **Pilot.** `examples/pilot/` holds five documents of about 30 sentences (three Markdown, one DOCX, one PDF) built by
 `scripts/make_pilot_docs.py`. Run them first and read `fallback_rate` in each report:
 `scripts/kaggle_watermark.py submit examples/pilot/* --wait`.
+
+**First Kaggle pilot** (5 documents of about 30 sentences, Qwen2.5-3B, official settings, *previous* generator that
+kept the source sentence order): 1 of 5 detected (14/27 valid, p = 0.002); fallback rates 63 to 90 %. Only 1 to 13 % of
+margin-passing candidates were in a valid region, against 25 % by chance, because candidates for one fixed sentence share
+its region. All 10 negative controls (sources and wrong keys) were correctly not detected. This led to the fact-by-fact
+generator above, longer token limits, per-fact similarity, the Markdown fix and paragraph-wise paraphrase checks.
+
+## Parameter sweep (in progress)
+
+Like the V0 sweeps over delta, gamma and length, but replayed offline so that one GPU run covers the whole grid.
+
+* **Stage A (Kaggle GPU, no key):** for each of the 301 facts in `examples/sweep/` (10 documents), sample rewrites at
+  temperatures 0.7, 0.9 and 1.1 (64, 128 and 64 candidates) and store text, filter reasons, SemStamp embeddings and
+  similarities. Uses both GPUs on T4 x2.
+  ```bash
+  ../.venv/bin/python scripts/kaggle_watermark.py submit examples/sweep/* --job pools --wait
+  ```
+  The download is unpacked to `kaggle_output_pools/pools/`; `summary.jsonl` lists, per document, the filter mix
+  and how many LSH regions each fact can reach at margins 0, 0.01 and 0.02.
+* **Stage B (local CPU):** replay SemStamp selection over LSH bits {2, 3, 4}, lambda {0.25, 0.5}, margin
+  {0, 0.005, 0.01, 0.02}, candidate cap {25, 50, 100, 200} and temperature, with 20 or more keys per setting; calibrate
+  detection thresholds on negatives at 1 % and 0.1 % FPR; score attacks and document lengths.
+* **Stage C (Kaggle GPU):** confirm the best settings with real runs, LLM paraphrase and OCR.
 
 ## How it follows the official code
 

@@ -93,9 +93,24 @@ def read_txt(path: Path) -> SourceDocument:
 _MD_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 
 
+_MD_CODE = re.compile(r"`([^`]*)`")
+_MD_STRONG = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")
+_MD_EM = re.compile(r"(?<![\w*])([*_])(?=\S)(.+?)(?<=\S)\1(?![\w*])")
+
+
 def _md_inline(text: str) -> str:
+    """Remove link syntax, inline-code backticks and paired emphasis; keep `a/*.csv` or `green_fraction`."""
     text = _MD_LINK.sub(r"\1", text)
-    text = re.sub(r"(\*\*|__|\*|_|`)", "", text)
+    codes: list[str] = []
+
+    def stash(m):
+        codes.append(m.group(1))
+        return f"\x00{len(codes) - 1}\x00"
+
+    text = _MD_CODE.sub(stash, text)
+    text = _MD_STRONG.sub(r"\2", text)
+    text = _MD_EM.sub(r"\2", text)
+    text = re.sub("\x00(\\d+)\x00", lambda m: codes[int(m.group(1))], text)
     return text.strip()
 
 

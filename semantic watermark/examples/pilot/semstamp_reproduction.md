@@ -14,4 +14,4 @@ The pre-OCR mean z-score was 4.26. Punkt found 92 of 97 reviewed watermarked bou
 
 # Reproduction commands
 
-The scoring stage uses the project’s Python environment plus datasets, nltk, scikit-learn, rapidfuzz, sentence-transformers==3.0.1, NearPy==1.0.0, and bitarray==2.9.2. Install the punkttab resource for NLTK 3.9. The preparation stage uses the document dependencies and Windows OCR prerequisites in the document pilot. Use the encoder revision a77dce8530e100ac1101981e4be390546c1cb282. Published encoder
+The scoring stage uses the project’s Python environment plus datasets, nltk, scikit-learn, rapidfuzz, sentence-transformers==3.0.1, NearPy==1.0.0, and bitarray==2.9.2. Install the punkt_tab resource for NLTK 3.9. The preparation stage uses the document dependencies and Windows OCR prerequisites in the document pilot. Use the encoder revision a77dce8530e100ac1101981e4be390546c1cb282. Published encoder

@@ -7,7 +7,8 @@ import pytest
 from semwm.encoders.sentence_encoder import HashingEncoder
 from semwm.rewrite.chain import chain_from_text, chain_sentences, is_scorable
 from semwm.rewrite.document_io import Block, read_document, write_docx
-from semwm.rewrite.grounded import accept_text, make_plan, numbers
+from semwm.rewrite.grounded import (GroundedGenerator, candidate_reasons, context_reasons, make_plan,
+                                    numbers)
 from semwm.rewrite.pipeline import RewriteConfig, assemble, watermark_file
 from semwm.rewrite.verify import key_id, verify_file
 
@@ -60,19 +61,24 @@ def test_scorable_rule():
     assert is_scorable('He said "this is fine."')
 
 
-def test_accept_text_filters():
+def test_candidate_filters():
     src = "The plant produced 40 tonnes in 2021. Output rose."
-    assert accept_text("The plant made 40 tonnes in 2021.", [], src)
-    assert not accept_text("The plant made 45 tonnes in 2021.", [], src)       # invented number
-    assert not accept_text("Two sentences here. And another one here.", [], src)
-    assert not accept_text("Short one.", [], src)
-    assert not accept_text("The plant made 40 tonnes.", ["The plant made 40 tonnes."], src)  # repeat
+    assert candidate_reasons("The plant made 40 tonnes in 2021.", src) == []
+    assert candidate_reasons("The plant made 45 tonnes in 2021.", src) == ["new_number"]
+    assert "not_single" in candidate_reasons("Two sentences here. And another one here.", src)
+    assert candidate_reasons("Short one.", src) == ["short"]
+    assert candidate_reasons("", src) == ["empty"]
+    assert "copy" in candidate_reasons("The plant produced 40 tonnes in 2021!", src, "The plant produced 40 tonnes in 2021.")
+    assert "copy" not in candidate_reasons("The plant made 40 tonnes in 2021.", src, "The plant produced 40 tonnes in 2021.")
+    assert context_reasons("The plant made 40 tonnes.", ["The plant made 40 tonnes."]) == ["repeat"]
+    assert context_reasons("The plant made 40 tonnes.", []) == []
     assert numbers("1,200 units and 3.5 kg") == {"1200", "3.5"}
 
 
 def test_plan_locate_and_targets():
     plan = make_plan(PARAS)
     assert plan.targets == [4, 3] and plan.total == 7
+    assert plan.facts[1][0] == "Batteries store energy for the evening."
     assert plan.locate(0) == (0, 0) and plan.locate(3) == (0, 3) and plan.locate(4) == (1, 0)
 
 
@@ -95,6 +101,13 @@ def test_docx_in_place_rewrite_keeps_structure(tmp_path):
     assert d.paragraphs[0].text == "Home Solar Power" and d.paragraphs[0].style.name == "Heading 1"
     assert d.tables[0].cell(0, 1).text == "400 W"
     assert sum(p.text == "Rewritten paragraph text goes here." for p in d.paragraphs) == 2
+
+
+def test_markdown_inline_keeps_paths_and_identifiers(tmp_path):
+    md = tmp_path / "b.md"
+    md.write_text("Numbers come from `experiments/*.csv` and the green_fraction value, with **bold** text.\n")
+    assert read_document(md).blocks[0].text == (
+        "Numbers come from experiments/*.csv and the green_fraction value, with bold text.")
 
 
 def test_markdown_and_text_readers(tmp_path):
@@ -186,3 +199,66 @@ def test_cli_rejects_missing_or_short_key(monkeypatch):
         load_key(None)
     monkeypatch.setenv("SEMWM_KEY", "long-enough-secret")
     assert load_key(None) == "long-enough-secret"
+
+
+class StubRewriter:
+    """Returns a recognisable rewrite of the requested fact plus random words."""
+
+    def __init__(self, seed=0):
+        self.rng = np.random.default_rng(seed)
+        self.calls = []
+
+    def sample(self, paragraph, fact, n, temperature):
+        self.calls.append(fact)
+        stem = fact.rstrip(".").lower()
+        return [f"Restated {stem} " + " ".join(self.rng.choice(WORDS, 3)) + "." for _ in range(n)]
+
+
+def test_grounded_generator_covers_every_fact_once(tmp_path):
+    from semwm.common.config import SemStampConfig
+    from semwm.core import generate_document
+    from semwm.semstamp import LSHPartition
+
+    plan = make_plan(PARAS)
+    stub = StubRewriter(1)
+    gen = GroundedGenerator(None, None, plan, rewriter=stub, min_similarity=0)
+    enc = HashingEncoder(32)
+    part = LSHPartition(32, SemStampConfig(secret_key=KEY))
+    res = generate_document(gen, enc, part, plan.total, candidates_per_call=4, max_trials=40,
+                            fallback_text=gen.fallback_text)
+    assert len(res.sentences) == plan.total
+    for j, facts in enumerate(plan.facts):
+        block = res.sentences[plan.offset[j]:plan.offset[j] + len(facts)]
+        covered = sorted(gen._fact_of[s][1] for s in block)
+        assert covered == list(range(len(facts)))          # each fact exactly once, any order
+    # Several facts were tried for at least one position (steering), not only the next one in order.
+    assert len(set(stub.calls)) == plan.total
+
+
+def test_grounded_generator_fallback_uses_uncovered_source_sentence():
+    plan = make_plan(PARAS)
+    gen = GroundedGenerator(None, None, plan, rewriter=StubRewriter(), min_similarity=0)
+    first = gen.candidates([], 2)[0]
+    j, f = gen._fact_of[first]
+    text = gen.fallback_text(1, [first])
+    assert text in plan.facts[0] and gen._fact_of[text][1] != f
+
+
+def test_pool_collection_and_summary(tmp_path):
+    from semwm.rewrite.pools import collect_document, load_pool, parse_schedule, summary
+
+    md = tmp_path / "doc.md"
+    md.write_text("# T\n\n" + PARAS[0] + "\n\n" + PARAS[1] + "\n")
+    enc = HashingEncoder(32)
+    out = tmp_path / "pools"
+    out.mkdir()
+    r = collect_document(md, out, StubRewriter(2), enc, enc, parse_schedule("0.7:3,1.1:2"), log=lambda m: None)
+    assert r["facts"] == 7 and r["candidates"] == 35
+    meta, cand, facts = load_pool(out, "doc")
+    assert cand.shape == (35, 32) and facts.shape == (7, 32)
+    assert {c["temperature"] for c in meta["candidates"]} == {0.7, 1.1}
+    assert all("sim_fact" in c for c in meta["candidates"] if c["text"])
+    rows = summary(out, keys=2, min_similarity=-1)
+    assert rows[0]["facts"] == 7 and rows[0]["regions_per_fact@margin0.0"] >= 1
+    with pytest.raises(ValueError):
+        parse_schedule("0.7:0")

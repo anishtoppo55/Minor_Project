@@ -23,7 +23,7 @@ BRANCH = "parth-v2"
 WORK = Path("/tmp/semwm")
 OUT = Path("/kaggle/working/out")
 DEFAULTS = {"model": "Qwen/Qwen2.5-3B-Instruct", "margin": 0.02, "max_trials": 100, "candidates": 16,
-            "temperature": 0.9, "min_similarity": 0.5, "alpha": 0.01, "paraphrase_check": True}
+            "temperature": 0.9, "min_similarity": 0.6, "alpha": 0.01, "paraphrase_check": True}
 
 
 def sh(cmd, **kw):

@@ -36,7 +36,7 @@ class RewriteConfig:
     max_trials: int = 100            # official MAX_TRIALS
     candidates_per_call: int = 16
     max_sentences_per_block: int = 12
-    min_similarity: float = 0.5      # candidate vs source paragraph, evaluation encoder
+    min_similarity: float = 0.6      # candidate vs the fact it restates, evaluation encoder
     fidelity_warn: float = 0.75      # flag rewritten paragraphs below this similarity
     alpha: float = 0.01
     write_pdf: bool = True
@@ -83,13 +83,12 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
     partition = make_partition(encoder, secret_key, cfg.semstamp(secret_key))
     log(f"{in_path.name}: {len(prose)} paragraphs, {plan.total} sentences to write")
 
-    source_sentences = [s for b in prose for s in scorable_sentences(b.text)[:cfg.max_sentences_per_block]]
+    source_sentences = [s for fs in plan.facts for s in fs]
 
-    def fallback_text(index: int, written: list[str]) -> str:
+    def default_fallback(index: int, written: list[str]) -> str:
         # No usable candidate at all: keep a source sentence from the same paragraph (flagged).
         j, i = plan.locate(index)
-        src = scorable_sentences(plan.sources[j])
-        return src[min(i, len(src) - 1)]
+        return plan.facts[j][min(i, len(plan.facts[j]) - 1)]
 
     def progress(index: int, res) -> None:
         a = res.attempts[-1]
@@ -98,6 +97,7 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
                 f"fallbacks {res.fallback_count}, {time.time() - t0:.0f}s")
 
     generator = make_generator(plan)
+    fallback_text = getattr(generator, "fallback_text", default_fallback)
     result = generate_document(generator, encoder, partition, plan.total, max_trials=cfg.max_trials,
                                fallback="accept", candidates_per_call=cfg.candidates_per_call,
                                max_empty_calls=max(3, cfg.max_trials // cfg.candidates_per_call + 1),
@@ -130,10 +130,12 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
         sents = out.sentences if out.sentences is not None else scorable_sentences(out.text)
         checks[f"attack:{attack}"] = detect_sentence_list(sents, encoder, partition, cfg.alpha)
     if paraphraser is not None:
-        text = " ".join(saved_chain)
+        # Paraphrase paragraph by paragraph so long documents are not cut off by the token limit.
+        paragraphs = [b.text for b in new_blocks if b.kind == "prose"]
         for level in ("P1", "P2"):
-            para = paraphraser.paraphrase([text], level)[0]
-            checks[f"paraphrase:{level}"] = detect_sentence_list(scorable_sentences(para), encoder, partition, cfg.alpha)
+            paras = paraphraser.paraphrase(paragraphs, level)
+            sents = [s for t in paras for s in scorable_sentences(t)]
+            checks[f"paraphrase:{level}"] = detect_sentence_list(sents, encoder, partition, cfg.alpha)
 
     # Fidelity: each rewritten paragraph against its source.
     fidelity = []
@@ -148,6 +150,7 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
     gen["constrained_fallbacks"] = sum(1 for a in result.attempts if a.fallback and a.sentence_index > 0)
     gen["fallback_rate"] = gen["constrained_fallbacks"] / max(1, plan.total - 1)
     gen["candidates_filtered"] = getattr(generator, "filtered", None)
+    gen["filter_reasons"] = dict(getattr(generator, "reasons", {}) or {})
     report = {
         "input": {"file": in_path.name, "format": source.fmt, "sha256": sha256_file(in_path),
                   "paragraphs": len(prose), "sentences": len(source_sentences)},

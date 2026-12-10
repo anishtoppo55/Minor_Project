@@ -48,3 +48,18 @@ def test_kernel_script_compiles_and_defaults_match_cli():
     exec(src.split("def sh(")[0], ns)
     assert ns["DEFAULTS"]["margin"] == 0.02 and ns["DEFAULTS"]["max_trials"] == 100
     assert ns["BRANCH"] == "parth-v2"
+
+
+def test_pools_job_uses_its_own_dataset_and_kernel(tmp_path):
+    k = kw.kernel_metadata("alice", "pools")
+    assert k["id"] == "alice/semwm-pools" and k["code_file"] == "stage_a_pools_kernel.py"
+    assert k["dataset_sources"] == ["alice/semwm-pools-input"] and k["enable_gpu"]
+    a = tmp_path / "a.md"; a.write_text("x")
+    _, kernel = kw.build_dirs([a], {}, "alice", tmp_path / "w", "pools")
+    assert (kernel / "stage_a_pools_kernel.py").exists()
+
+
+def test_pools_kernel_compiles_and_needs_no_key():
+    src = kw.JOBS["pools"][0].read_text()
+    compile(src, "pools kernel", "exec")
+    assert "SEMWM_KEY" not in src and "parth-v2" in src

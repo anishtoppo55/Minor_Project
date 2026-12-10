@@ -98,7 +98,7 @@ def main(argv=None) -> None:
     w.add_argument("--max-trials", type=int, default=100)
     w.add_argument("--candidates", type=int, default=16, help="candidates generated per batch")
     w.add_argument("--temperature", type=float, default=0.9)
-    w.add_argument("--min-similarity", type=float, default=0.5)
+    w.add_argument("--min-similarity", type=float, default=0.6, help="candidate vs the fact it restates")
     w.add_argument("--alpha", type=float, default=0.01)
     w.add_argument("--seed", type=int, default=0)
     w.add_argument("--no-pdf", action="store_true")

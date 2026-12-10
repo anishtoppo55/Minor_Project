@@ -5,3 +5,5 @@ __pycache__/
 data/transformed/work/
 results/logs/*
 !results/logs/.gitkeep
+# Kaggle downloads (run outputs, can be large)
+kaggle_output*/
