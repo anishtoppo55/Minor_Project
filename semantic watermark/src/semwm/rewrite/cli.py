@@ -37,7 +37,7 @@ def cmd_watermark(args) -> None:
     from .pipeline import RewriteConfig, watermark_file
 
     key = load_key(args.key_file)
-    cfg = RewriteConfig(margin=args.margin, max_trials=args.max_trials, candidates_per_call=args.candidates,
+    cfg = RewriteConfig(n_bits=args.n_bits, lmbd=args.lmbd, margin=args.margin, max_trials=args.max_trials, candidates_per_call=args.candidates,
                         min_similarity=args.min_similarity, alpha=args.alpha, write_pdf=not args.no_pdf)
     model_path = args.model or C.GENERATOR_PATH
     model, tok = load_lm(model_path, device=args.device)
@@ -65,15 +65,31 @@ def cmd_watermark(args) -> None:
     Path(args.out_dir, "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
 
+def detection_settings(path: Path, n_bits: int | None, lmbd: float | None) -> tuple[int, float, str]:
+    """Bits and lambda must match the watermarking run: take them from <stem>.report.json when present."""
+    report = Path(str(path).rsplit(".watermarked.", 1)[0] + ".watermarked.report.json")
+    cfg = json.loads(report.read_text(encoding="utf-8")).get("config", {}) if report.exists() else {}
+    source = "report" if cfg else "default"
+    bits = n_bits if n_bits is not None else int(cfg.get("n_bits", 3))
+    lam = lmbd if lmbd is not None else float(cfg.get("lmbd", 0.25))
+    if n_bits is not None or lmbd is not None:
+        source = "command line"
+    return bits, lam, source
+
+
 def cmd_verify(args) -> None:
+    from ..common.config import SemStampConfig
     from ..encoders.sentence_encoder import SentenceEncoder
     from .verify import verify_file
 
     key = load_key(args.key_file)
     encoder = SentenceEncoder(C.ENCODER_PATH, device=args.device)
     for path in args.files:
-        report = verify_file(path, key, encoder, alpha=args.alpha, roundtrips=tuple(args.roundtrip))
-        print(f"{Path(path).name}: {report['verdict']}")
+        bits, lam, source = detection_settings(Path(path), args.n_bits, args.lmbd)
+        report = verify_file(path, key, encoder, alpha=args.alpha, roundtrips=tuple(args.roundtrip),
+                             cfg=SemStampConfig(n_bits=bits, lmbd=lam))
+        report["detection_settings"] = {"n_bits": bits, "lmbd": lam, "from": source}
+        print(f"{Path(path).name}: {report['verdict']}  [{bits} bits, lambda {lam}, from {source}]")
         for name, check in report["checks"].items():
             if name != "as_saved":
                 print(f"  {name}: " + (f"{check['valid_transitions']}/{check['evaluated_transitions']} valid, "
@@ -94,6 +110,8 @@ def main(argv=None) -> None:
     w.add_argument("--out-dir", default="watermarked")
     w.add_argument("--model", help="generation model folder (default: models/Qwen2.5-0.5B-Instruct)")
     w.add_argument("--device", default="auto")
+    w.add_argument("--n-bits", type=int, default=3, help="LSH bits (official 3)")
+    w.add_argument("--lmbd", type=float, default=0.25, help="share of valid regions (official 0.25)")
     w.add_argument("--margin", type=float, default=0.02)
     w.add_argument("--max-trials", type=int, default=100)
     w.add_argument("--candidates", type=int, default=16, help="candidates generated per batch")
@@ -109,6 +127,8 @@ def main(argv=None) -> None:
     v.add_argument("files", nargs="+")
     v.add_argument("--roundtrip", nargs="*", default=[], choices=["pdf", "ocr"])
     v.add_argument("--alpha", type=float, default=0.01)
+    v.add_argument("--n-bits", type=int, help="LSH bits used when watermarking (default: from the report, else 3)")
+    v.add_argument("--lmbd", type=float, help="valid share used when watermarking (default: from the report, else 0.25)")
     v.add_argument("--device", default="auto")
     v.add_argument("--json", action="store_true", help="write <file>.verify.json")
     v.add_argument("--key-file")

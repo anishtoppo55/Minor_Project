@@ -158,6 +158,19 @@ Like the V0 sweeps over delta, gamma and length, but replayed offline so that on
   ```
   The download is unpacked to `kaggle_output_pools/pools/`; `summary.jsonl` lists, per document, the filter mix
   and how many LSH regions each fact can reach at margins 0, 0.01 and 0.02.
+* **Preview of Stage B** (`scripts/preview_replay.py`, Stage A pools from commit `6d34df3`, 10 documents x 10 keys,
+  cap 100, alpha 0.01, no attacks; candidates cut by the old stop rule removed):
+
+  | bits | lambda | margin | detected | valid share | fallback share | false positives on sources |
+  |---|---|---|---|---|---|---|
+  | 3 | 0.25 | 0.02 (official) | 16 % | 34 % | 81 % | 3 % |
+  | 3 | 0.25 | 0.01 | 45 % | 44 % | 64 % | 3 % |
+  | 3 | 0.25 | 0 | 82 % | 56 % | 48 % | 3 % |
+  | 3 | 0.5 | 0 | 73 % | 78 % | 30 % | 1 % |
+  | **4** | **0.25** | **0** | **93 %** | 62 % | 42 % | 1 % |
+
+  Margin 0 trades robustness to edits for embedding success; four bits give more regions to choose from.
+  False positives are from 100 source-document scores, so 1 to 3 % has a wide interval; use alpha 0.001 for claims.
 * **Stage B (local CPU):** replay SemStamp selection over LSH bits {2, 3, 4}, lambda {0.25, 0.5}, margin
   {0, 0.005, 0.01, 0.02}, candidate cap {25, 50, 100, 200} and temperature, with 20 or more keys per setting; calibrate
   detection thresholds on negatives at 1 % and 0.1 % FPR; score attacks and document lengths.

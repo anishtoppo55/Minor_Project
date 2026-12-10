@@ -262,3 +262,23 @@ def test_pool_collection_and_summary(tmp_path):
     assert rows[0]["facts"] == 7 and rows[0]["regions_per_fact@margin0.0"] >= 1
     with pytest.raises(ValueError):
         parse_schedule("0.7:0")
+
+
+def test_verify_takes_bits_and_lambda_from_the_report(tmp_path):
+    from semwm.rewrite.cli import detection_settings
+
+    out = tmp_path / "doc.watermarked.docx"
+    out.write_bytes(b"x")
+    assert detection_settings(out, None, None) == (3, 0.25, "default")
+    (tmp_path / "doc.watermarked.report.json").write_text(json.dumps({"config": {"n_bits": 4, "lmbd": 0.25}}))
+    assert detection_settings(out, None, None) == (4, 0.25, "report")
+    assert detection_settings(out, 3, None) == (3, 0.25, "command line")
+
+
+def test_four_bit_watermark_round_trip(tmp_path):
+    from semwm.common.config import SemStampConfig
+
+    r = run(tmp_path, FakeGenerator(4), candidates_per_call=8, n_bits=4, margin=0.0)
+    assert r["checks"]["as_saved"]["detected"] and r["config"]["n_bits"] == 4
+    out = tmp_path / "out" / "in.watermarked.docx"
+    assert verify_file(out, KEY, HashingEncoder(32), cfg=SemStampConfig(n_bits=4))["checks"]["as_saved"]["detected"]

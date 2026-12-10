@@ -22,7 +22,7 @@ REPO = "https://github.com/anishtoppo55/Minor_Project.git"
 BRANCH = "parth-v2"
 WORK = Path("/tmp/semwm")
 OUT = Path("/kaggle/working/out")
-DEFAULTS = {"model": "Qwen/Qwen2.5-3B-Instruct", "margin": 0.02, "max_trials": 100, "candidates": 16,
+DEFAULTS = {"model": "Qwen/Qwen2.5-3B-Instruct", "n_bits": 3, "lmbd": 0.25, "margin": 0.02, "max_trials": 100, "candidates": 16,
             "temperature": 0.9, "min_similarity": 0.6, "alpha": 0.01, "paraphrase_check": True}
 
 
@@ -84,6 +84,7 @@ def main() -> None:
                TOKENIZERS_PARALLELISM="false")
     cmd = [sys.executable, "-u", "-m", "semwm.rewrite", "watermark", *files, "--out-dir", str(OUT),
            "--model", str(WORK / "models" / settings["model"].split("/")[-1]), "--device", "cuda",
+           "--n-bits", str(settings["n_bits"]), "--lmbd", str(settings["lmbd"]),
            "--margin", str(settings["margin"]), "--max-trials", str(settings["max_trials"]),
            "--candidates", str(settings["candidates"]), "--temperature", str(settings["temperature"]),
            "--min-similarity", str(settings["min_similarity"]), "--alpha", str(settings["alpha"])]
