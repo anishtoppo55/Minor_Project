@@ -82,7 +82,10 @@ development laptop (see Limits). For a quick pipeline check use small settings a
 
 ## Web app
 
-`semwm.app` is a two-tab web page: **Add watermark** (upload DOCX, PDF, TXT or Markdown; download the watermarked DOCX,
+`semwm.app` is a web page with three tools: **Generate with watermark** (type a prompt such as "write a short story
+about ..."; the model writes the text sentence by sentence and SemStamp keeps only sentences in valid regions, which is
+the published method; optional unwatermarked version of the same prompt as a control; DOCX, PDF and TXT downloads),
+**Add watermark** (upload DOCX, PDF, TXT or Markdown; download the watermarked DOCX,
 PDF, TXT and report, with the checks and a side-by-side review) and **Check for watermark** (upload any document;
 verdict, p-value and every sentence coloured by whether its transition is valid). Default settings are the demo
 settings from the replay: 4 LSH bits, lambda 0.25, margin 0.
@@ -99,7 +102,9 @@ export PYTHONPATH=$PWD/src HF_HUB_OFFLINE=1 SEMWM_KEY="$(cat ~/.semwm_key)"
 ../.venv/bin/python -m semwm.app            # http://127.0.0.1:7860
 ```
 
-Tested in a browser on CPU with an 8-sentence Markdown file: watermark added in 380 s (6 of 7 transitions valid,
+Tested in a browser on CPU: **Generate** wrote a 10-sentence story ("a lighthouse keeper who finds a message in a
+bottle") in 316 s with 3.6 candidates per sentence and no fallbacks; 9 of 9 transitions valid (p = 3.8e-6), wrong key
+2/9 and the unwatermarked version of the same prompt 1/9, both not detected. **Add watermark** on an 8-sentence Markdown file: watermark added in 380 s (6 of 7 transitions valid,
 p = 0.0013; original 1/7 and wrong key 0/7 not detected), and the downloaded PDF was detected on the Check tab
 with the same counts.
 

@@ -1,4 +1,5 @@
-"""Web app: add a SemStamp watermark to a document, or check a document for it.
+"""Web app: generate a watermarked document from a prompt, add a SemStamp watermark to a
+document, or check a document for it.
 
     python -m semwm.app                      # local, http://127.0.0.1:7860 (watermarking is slow on CPU)
     python -m semwm.app --share --password X  # public share link, for running inside a Kaggle GPU notebook
@@ -101,6 +102,31 @@ class Engine:
                                   log=lambda m: print(m, flush=True), on_sentence=on_sentence,
                                   extra_meta={"generator": Path(self.model_path).name, "app": True})
 
+    def generate(self, prompt: str, title: str, n_sentences: int, s: Settings, compare: bool = False,
+                 on_sentence=None) -> dict:
+        import re
+
+        from .generation import LMSentenceGenerator
+        from .rewrite.compose import STYLE, compose_document
+        from .rewrite.pipeline import RewriteConfig
+
+        if len(prompt) > 2000:
+            raise ValueError("Prompt is too long (2000 characters at most).")
+        with self._lock:
+            model, tok = self.lm
+            job = self._job_dir(Path(prompt[:20] or "prompt"))
+            cfg = RewriteConfig(n_bits=s.n_bits, lmbd=s.lmbd, margin=s.margin, max_trials=s.max_trials,
+                                candidates_per_call=s.candidates, alpha=s.alpha)
+            stem = re.sub(r"[^a-z0-9]+", "_", (title or prompt).lower()).strip("_")[:40] or "generated"
+
+            def make_generator(seed):
+                return LMSentenceGenerator(model, tok, prompt.strip() + STYLE, max_new_tokens=72,
+                                           temperature=s.temperature, seed=seed, repetition_penalty=1.05)
+
+            return compose_document(prompt, job, self._key, make_generator=make_generator, encoder=self.encoder,
+                                    cfg=cfg, n_sentences=n_sentences, title=title, compare=compare,
+                                    log=lambda m: print(m, flush=True), on_sentence=on_sentence, stem=stem)
+
     def check(self, path: str, n_bits: int, lmbd: float, alpha: float) -> dict:
         from .common.config import SemStampConfig
         from .rewrite.verify import verify_file
@@ -156,7 +182,7 @@ def sentences_html(rows: list[dict], limit: int = 400) -> str:
 
 def checks_table(checks: dict) -> list[list]:
     names = {"as_saved": "Watermarked file (as saved)", "pdf_text": "PDF copy", "source_document": "Original (control)",
-             "wrong_key": "Wrong key (control)"}
+             "wrong_key": "Wrong key (control)", "unwatermarked_same_prompt": "Same prompt, no watermark (control)"}
     rows = []
     for k, c in checks.items():
         if "p_value" not in c:
@@ -196,6 +222,32 @@ def build_ui(engine: Engine, defaults: Settings):
         return (verdict_html(r["checks"]["as_saved"], "Check of the saved watermarked file"), summary, files,
                 checks_table(r["checks"]), review)
 
+    def do_generate(prompt, title, n_sentences, n_bits, margin, compare, progress=gr.Progress()):
+        try:
+            s = Settings(n_bits=int(n_bits), lmbd=defaults.lmbd, margin=float(margin), max_trials=defaults.max_trials,
+                         candidates=defaults.candidates, temperature=defaults.temperature, alpha=defaults.alpha)
+            progress(0, desc="Loading the model (first run only)")
+
+            def on_sentence(done, total):
+                progress(done / total, desc=f"Writing sentence {done} of {total}")
+
+            r = engine.generate(prompt or "", title or "", int(n_sentences), s, compare=bool(compare),
+                                on_sentence=on_sentence)
+        except Exception as exc:
+            raise gr.Error(str(exc))
+        paths = r["output_paths"]
+        files = [paths[k] for k in ("docx", "pdf", "txt", "unwatermarked_txt", "report") if k in paths]
+        g = r["generation"]
+        summary = (f"**{r['sentences']} sentences** in {r['seconds']:.0f} s, "
+                   f"{g['attempts_per_accepted_sentence']:.1f} candidates per sentence, fallback rate "
+                   f"{g['fallback_rate']:.0%}. Settings: {s.n_bits} bits, margin {s.margin}. "
+                   f"Key fingerprint `{engine.key_id}`.")
+        text = r["text"]
+        if r.get("unwatermarked_text"):
+            text += "\n\n---\n\n**Same prompt without the watermark (control):**\n\n" + r["unwatermarked_text"]
+        return verdict_html(r["checks"]["as_saved"], "Check of the saved document"), summary, text, files, \
+            checks_table(r["checks"])
+
     def do_check(path, n_bits, lmbd, alpha):
         try:
             r = engine.check(path, int(n_bits), float(lmbd), float(alpha))
@@ -209,10 +261,36 @@ def build_ui(engine: Engine, defaults: Settings):
 
     with gr.Blocks(title="SemStamp document watermark") as ui:
         gr.Markdown("# SemStamp document watermark\n"
-                    "Add a meaning-level watermark to a document by rewriting it with a language model, "
-                    "or check whether a document carries the watermark of this key.")
+                    "Have the language model write a new watermarked text, add a meaning-level watermark to an "
+                    "existing document by rewriting it, or check whether a document carries the watermark of this key.")
         gr.Markdown(f"Key fingerprint `{engine.key_id}` · generator `{Path(engine.model_path).name}` · "
                     f"device `{engine.device}`")
+        with gr.Tab("Generate with watermark"):
+            with gr.Row():
+                with gr.Column(scale=1):
+                    gen_prompt = gr.Textbox(label="What should the model write?", lines=4,
+                                            placeholder="Write a short story about a lighthouse keeper who finds a "
+                                                        "message in a bottle.")
+                    gen_title = gr.Textbox(label="Title (optional)")
+                    gen_n = gr.Slider(6, 60, value=15, step=1, label="Number of sentences")
+                    gen_compare = gr.Checkbox(value=True, label="Also write an unwatermarked version for comparison")
+                    with gr.Accordion("Settings", open=False):
+                        gen_bits = gr.Slider(2, 6, value=defaults.n_bits, step=1, label="LSH bits")
+                        gen_margin = gr.Slider(0.0, 0.03, value=defaults.margin, step=0.005,
+                                               label="Margin (official 0.02; higher is more robust but slower)")
+                    gen_btn = gr.Button("Generate", variant="primary")
+                    gr.Markdown("The model writes one sentence at a time and keeps only sentences whose meaning "
+                                "region is valid for your key. Short texts give weak evidence: use 15 sentences or "
+                                "more.")
+                with gr.Column(scale=2):
+                    gen_verdict = gr.HTML()
+                    gen_summary = gr.Markdown()
+                    gen_text = gr.Markdown()
+                    gen_files = gr.File(label="Downloads", file_count="multiple")
+                    gen_table = gr.Dataframe(headers=["Check", "Valid", "p-value", "Detected"], label="Checks",
+                                             wrap=True, column_widths=["46%", "18%", "20%", "16%"])
+            gen_btn.click(do_generate, [gen_prompt, gen_title, gen_n, gen_bits, gen_margin, gen_compare],
+                          [gen_verdict, gen_summary, gen_text, gen_files, gen_table], concurrency_limit=1)
         with gr.Tab("Add watermark"):
             with gr.Row():
                 with gr.Column(scale=1):
@@ -265,6 +343,10 @@ def build_ui(engine: Engine, defaults: Settings):
 
 
 ABOUT = """
+**Generating.** The model writes new text from your prompt one sentence at a time. For each next sentence it
+proposes several candidates, and only a candidate whose meaning region is valid for your key (given the previous
+sentence) is kept. This is how the published SemStamp method works.
+
 **Adding the watermark.** Each paragraph is split into sentences ("facts"). A language model rewrites the
 facts one at a time. Every candidate sentence is embedded with the SemStamp sentence encoder, and random
 hyperplanes chosen by the secret key turn the embedding into a region number. Given the region of the previous
