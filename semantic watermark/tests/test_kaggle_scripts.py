@@ -63,3 +63,26 @@ def test_pools_kernel_compiles_and_needs_no_key():
     src = kw.JOBS["pools"][0].read_text()
     compile(src, "pools kernel", "exec")
     assert "SEMWM_KEY" not in src and "parth-v2" in src
+
+
+def test_ensure_pushed_blocks_unpushed_commits(monkeypatch):
+    monkeypatch.setattr(kw, "local_commit", lambda: "a" * 40)
+    monkeypatch.setattr(kw, "remote_commit", lambda *a, **k: "b" * 40)
+    with pytest.raises(SystemExit) as e:
+        kw.ensure_pushed()
+    assert "push first" in str(e.value)
+    monkeypatch.setattr(kw, "remote_commit", lambda *a, **k: "a" * 40)
+    assert kw.ensure_pushed() == "a" * 40
+    monkeypatch.setattr(kw, "remote_commit", lambda *a, **k: None)
+    with pytest.raises(SystemExit):
+        kw.ensure_pushed()
+
+
+@pytest.mark.parametrize("job", ["pools", "watermark"])
+def test_kernels_pin_the_commit_and_check_required_code(job):
+    src = kw.JOBS[job][0].read_text()
+    assert 'settings.get("commit")' in src and "def checkout(" in src
+    required = "pools.py" if job == "pools" else "grounded.py"
+    assert required in src
+    # The kernel reads settings before cloning, so the pinned commit is known in time.
+    assert src.index("settings.update(") < src.index("checkout(REPO")

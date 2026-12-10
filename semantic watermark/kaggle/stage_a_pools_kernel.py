@@ -26,6 +26,20 @@ OUT = Path("/kaggle/working")
 DEFAULTS = {"model": "Qwen/Qwen2.5-3B-Instruct", "schedule": "0.7:64,0.9:128,1.1:64", "batch": 64}
 
 
+def checkout(repo: str, branch: str, work: Path, commit: str | None, required: str) -> None:
+    """Clone the branch, check out the pinned commit, and stop early if `required` is missing."""
+    if not work.exists():
+        sh(["git", "clone", "-q", "-b", branch, repo, str(work)])
+    if commit:
+        if subprocess.run(["git", "-C", str(work), "checkout", "-q", commit]).returncode != 0:
+            sys.exit(f"Commit {commit[:7]} is not on GitHub {branch}. Push it (git push origin {branch}) and resubmit.")
+    head = subprocess.run(["git", "-C", str(work), "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
+    print(f"code at commit {head.stdout.strip()}", flush=True)
+    if not (work / required).exists():
+        sys.exit(f"{required} is missing at this commit: the code on GitHub is older than this job. "
+                 f"Push your branch (git push origin {branch}) and resubmit.")
+
+
 def sh(cmd, **kw):
     print("+", " ".join(cmd), flush=True)
     subprocess.run(cmd, check=True, **kw)
@@ -46,8 +60,7 @@ def main() -> None:
         settings.update(json.loads(Path(f).read_text()))
     print("settings:", json.dumps(settings), "\ndocuments:", *[Path(f).name for f in files], sep="\n  ", flush=True)
 
-    if not WORK.exists():
-        sh(["git", "clone", "-q", "--depth", "1", "-b", BRANCH, REPO, str(WORK)])
+    checkout(REPO, BRANCH, WORK, settings.get("commit"), "semantic watermark/src/semwm/rewrite/pools.py")
     sem = WORK / "semantic watermark"
     sh([sys.executable, "-m", "pip", "install", "-q", "transformers==5.5.4", "sentence-transformers==6.3.0",
         "nltk", "scikit-learn", "python-docx", "pypdf", "reportlab"])

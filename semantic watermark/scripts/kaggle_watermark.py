@@ -87,6 +87,35 @@ def build_dirs(files: list[Path], settings: dict, user: str, root: Path, job: st
     return data_dir, kernel_dir
 
 
+REPO_URL = "https://github.com/anishtoppo55/Minor_Project.git"
+BRANCH = "parth-v2"
+
+
+def local_commit() -> str:
+    return subprocess.run(["git", "-C", str(SEM_ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def remote_commit(url: str = REPO_URL, branch: str = BRANCH) -> str | None:
+    proc = subprocess.run(["git", "ls-remote", url, f"refs/heads/{branch}"], capture_output=True, text=True, timeout=60)
+    return proc.stdout.split()[0] if proc.returncode == 0 and proc.stdout.strip() else None
+
+
+def ensure_pushed() -> str:
+    """The Kaggle job clones GitHub, so the local commit must be there. Returns the commit to pin."""
+    local, remote = local_commit(), remote_commit()
+    dirty = subprocess.run(["git", "-C", str(SEM_ROOT), "status", "--porcelain", "--untracked-files=no"],
+                           capture_output=True, text=True).stdout.strip()
+    if remote is None:
+        sys.exit(f"Could not read {BRANCH} from {REPO_URL}. Push it first: git push -u origin {BRANCH}")
+    if remote != local:
+        sys.exit(f"GitHub {BRANCH} is at {remote[:7]} but your checkout is at {local[:7]}. The Kaggle job clones "
+                 f"GitHub, so push first:  git push origin {BRANCH}")
+    if dirty:
+        print("Note: you have uncommitted changes; Kaggle runs the pushed commit, not your working copy.")
+    return local
+
+
 def parse_settings(pairs: list[str]) -> dict:
     out = {}
     for pair in pairs:
@@ -139,8 +168,12 @@ def cmd_submit(args) -> None:
         sys.exit("The kaggle command is not installed: pip install kaggle")
     user = args.user or kaggle_username()
     job = args.job
+    settings = parse_settings(args.set)
+    if not args.dry_run and not args.allow_unpushed:
+        settings["commit"] = ensure_pushed()
+        print(f"Kaggle will run commit {settings['commit'][:7]}")
     with tempfile.TemporaryDirectory() as tmp:
-        data_dir, kernel_dir = build_dirs(files, parse_settings(args.set), user, Path(tmp), job)
+        data_dir, kernel_dir = build_dirs(files, settings, user, Path(tmp), job)
         print(f"dataset {user}/{JOBS[job][1]}: {', '.join(p.name for p in data_dir.iterdir())}")
         if not args.dry_run and dataset_exists(user, job):
             run(["kaggle", "datasets", "version", "-p", str(data_dir), "-m", "semwm input", "--dir-mode", "zip"], False)
@@ -224,6 +257,8 @@ def main() -> None:
     s.add_argument("--poll", type=int, default=60)
     s.add_argument("--user")
     s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--allow-unpushed", action="store_true",
+                   help="skip the check that your commit is on GitHub (Kaggle then runs the branch head)")
     st = sub.add_parser("status")
     st.add_argument("--job", choices=list(JOBS), default="watermark")
     st.add_argument("--user")
