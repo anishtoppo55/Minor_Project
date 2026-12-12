@@ -4,8 +4,9 @@ document, or check a document for it.
     python -m semwm.app                      # local, http://127.0.0.1:7860 (watermarking is slow on CPU)
     python -m semwm.app --share --password X  # public share link, for running inside a Kaggle GPU notebook
 
-The secret key comes from SEMWM_KEY (or --key-file) and is never shown; pages show only its
-fingerprint (key_id). With --share the app is reachable by anyone with the link, so a password is
+Users can generate a key on the Key page, download it as a key file and load it again later.
+SEMWM_KEY (or --key-file) sets an optional server key used when no user key is loaded. Keys
+are never shown after loading; pages show only a fingerprint (key_id). With --share the app is reachable by anyone with the link, so a password is
 required: --password, SEMWM_APP_PASSWORD, or a random one printed at start.
 """
 
@@ -42,16 +43,19 @@ class Settings:
 
 
 class Engine:
-    """Holds the key and the models. The generation model is loaded on first use."""
+    """Holds the models and an optional server key. The generation model is loaded on first use.
 
-    def __init__(self, key: str, device: str = "auto", model_path: str | None = None, workdir: str | None = None):
+    Every operation takes the key to use; `None` falls back to the server key (SEMWM_KEY or a
+    notebook secret). Keys are never logged or written to disk by the engine.
+    """
+
+    def __init__(self, key: str | None = None, device: str = "auto", model_path: str | None = None,
+                 workdir: str | None = None):
         from .encoders.sentence_encoder import SentenceEncoder
-        from .rewrite.verify import key_id
+        from .keys import key_id, validate_key
 
-        if len(key) < 12:
-            raise ValueError("secret key must have at least 12 characters")
-        self._key = key
-        self.key_id = key_id(key)
+        self._key = validate_key(key) if key else None
+        self.key_id = key_id(self._key) if self._key else None
         self.device = device
         self.model_path = model_path or C.GENERATOR_PATH
         self.encoder = SentenceEncoder(C.ENCODER_PATH, device=device)
@@ -73,17 +77,28 @@ class Engine:
             return f"{Path(self.model_path).name} (loads on first watermark)"
         return f"{Path(self.model_path).name} on {next(self._lm[0].parameters()).device}"
 
+    def resolve_key(self, key: str | None) -> str:
+        from .keys import validate_key
+
+        if key:
+            return validate_key(key)
+        if self._key:
+            return self._key
+        raise ValueError("No key set. Open the Key page to generate a key or load your key file.")
+
     def _job_dir(self, src: Path) -> Path:
         d = self.workdir / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
         d.mkdir(parents=True)
         return d
 
-    def watermark(self, path: str, s: Settings, on_sentence=None, paraphrase_check: bool = False) -> dict:
+    def watermark(self, path: str, s: Settings, on_sentence=None, paraphrase_check: bool = False,
+                  key: str | None = None) -> dict:
         from .attacks.paraphrase import LLMParaphraser
         from .rewrite.grounded import GroundedGenerator
         from .rewrite.pipeline import RewriteConfig, watermark_file
 
         src = check_upload(path)
+        secret_key = self.resolve_key(key)
         with self._lock:
             model, tok = self.lm
             job = self._job_dir(src)
@@ -96,14 +111,14 @@ class Engine:
                 return GroundedGenerator(model, tok, plan, eval_encoder=self.eval_encoder,
                                          min_similarity=s.min_similarity, temperature=s.temperature)
 
-            return watermark_file(local, job / "out", self._key, make_generator=make_generator,
+            return watermark_file(local, job / "out", secret_key, make_generator=make_generator,
                                   encoder=self.encoder, eval_encoder=self.eval_encoder, cfg=cfg,
                                   paraphraser=LLMParaphraser(model, tok, seed=3) if paraphrase_check else None,
                                   log=lambda m: print(m, flush=True), on_sentence=on_sentence,
                                   extra_meta={"generator": Path(self.model_path).name, "app": True})
 
     def generate(self, prompt: str, title: str, n_sentences: int, s: Settings, compare: bool = False,
-                 on_sentence=None) -> dict:
+                 on_sentence=None, key: str | None = None) -> dict:
         import re
 
         from .generation import LMSentenceGenerator
@@ -112,6 +127,7 @@ class Engine:
 
         if len(prompt) > 2000:
             raise ValueError("Prompt is too long (2000 characters at most).")
+        secret_key = self.resolve_key(key)
         with self._lock:
             model, tok = self.lm
             job = self._job_dir(Path(prompt[:20] or "prompt"))
@@ -123,16 +139,16 @@ class Engine:
                 return LMSentenceGenerator(model, tok, prompt.strip() + STYLE, max_new_tokens=72,
                                            temperature=s.temperature, seed=seed, repetition_penalty=1.05)
 
-            return compose_document(prompt, job, self._key, make_generator=make_generator, encoder=self.encoder,
+            return compose_document(prompt, job, secret_key, make_generator=make_generator, encoder=self.encoder,
                                     cfg=cfg, n_sentences=n_sentences, title=title, compare=compare,
                                     log=lambda m: print(m, flush=True), on_sentence=on_sentence, stem=stem)
 
-    def check(self, path: str, n_bits: int, lmbd: float, alpha: float) -> dict:
+    def check(self, path: str, n_bits: int, lmbd: float, alpha: float, key: str | None = None) -> dict:
         from .common.config import SemStampConfig
         from .rewrite.verify import verify_file
 
         src = check_upload(path)
-        return verify_file(src, self._key, self.encoder, alpha=alpha, cfg=SemStampConfig(n_bits=n_bits, lmbd=lmbd),
+        return verify_file(src, self.resolve_key(key), self.encoder, alpha=alpha, cfg=SemStampConfig(n_bits=n_bits, lmbd=lmbd),
                            explain=True)
 
 
@@ -215,6 +231,30 @@ CARDS = {
 }
 
 
+DOWNLOAD_JS = """(text, name) => {
+  if (!text) { alert('Generate or load a key first.'); return []; }
+  const url = URL.createObjectURL(new Blob([text], {type: 'text/plain'}));
+  const a = document.createElement('a'); a.href = url; a.download = name || 'semwm-key.txt';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return [];
+}"""
+
+KEY_HELP = """
+**Keep the key file safe.** Anyone with it can add your watermark or check for it. Store it in a password
+manager or a private folder, and keep a backup: without it you cannot verify your documents later.
+
+**Use the same key everywhere.** A document watermarked with one key is only detected with that same key.
+The file also works on the command line: `python -m semwm.rewrite verify doc.docx --key-file semwm-key-....txt`.
+
+**Where the key goes.** The key is created on the server and sent to your browser, which saves the file
+locally. While you use the app it is held in your browser session and sent with each request over the app's
+HTTPS link; it is not written to disk or logged. *Remember on this device* keeps it in this browser's local
+storage, which anyone using this browser profile could read: leave it off on shared computers.
+
+Reports show only the **fingerprint**, a short code that identifies the key without revealing it.
+"""
+
+
 def page_head(title: str, subtitle: str) -> str:
     return f"<div class='page-head'><h2>{html.escape(title)}</h2><p>{html.escape(subtitle)}</p></div>"
 
@@ -245,9 +285,6 @@ footer { display: none !important; }
 #main-tabs .label-wrap span { white-space: normal; text-align: left; }
 .logo { display: flex; align-items: center; gap: 8px; font-size: 26px; font-weight: 600; color: var(--navy); }
 #nav { justify-content: center; gap: 8px; flex-wrap: nowrap; background: transparent; }
-#keybox { display: flex; justify-content: flex-end; }
-.key-pill { margin-left: auto; width: fit-content; background: var(--orange); color: #fff; border-radius: 999px;
-            padding: 8px 18px; font-weight: 500; font-size: 15px; white-space: nowrap; }
 button.nav-pill, button.cta, button.card-link { flex: 0 0 auto !important; width: auto !important;
                                                 min-width: max-content !important; }
 button.nav-pill { border-radius: 999px !important; padding: 7px 18px !important; font-weight: 500 !important;
@@ -289,6 +326,20 @@ button.card-link { background: transparent !important; border: none !important; 
                    align-self: flex-start; }
 .meta { margin-top: 18px; font-size: 13px; color: var(--soft); }
 
+/* key page */
+#keybox { justify-content: flex-end; background: transparent; }
+button.key-pill { background: var(--orange) !important; color: #fff !important; border: none !important;
+                  border-radius: 999px !important; padding: 8px 18px !important; font-weight: 500 !important;
+                  font-size: 15px !important; flex: 0 0 auto !important; width: auto !important;
+                  min-width: max-content !important; }
+.key-status { border: 2px solid rgba(13,52,71,.2); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px;
+              line-height: 1.5; color: var(--navy); }
+.key-status.ok { border-color: #1b7f3b; background: #f0fdf4; }
+.key-status.warn { border-color: var(--orange); background: #fff4ee; }
+.step { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--navy); margin: 6px 0; }
+.step span { width: 26px; height: 26px; border-radius: 50%; background: var(--navy); color: #fff;
+             display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+
 /* tool pages */
 .page-head { margin: 36px 0 18px; }
 .page-head h2 { font-size: 42px; font-weight: 500; letter-spacing: -1px; color: var(--navy); margin: 0 0 8px; }
@@ -324,7 +375,7 @@ def launch_style() -> dict:
 def build_ui(engine: Engine, defaults: Settings):
     import gradio as gr
 
-    def do_watermark(path, n_bits, margin, candidates, max_trials, paraphrase_check, progress=gr.Progress()):
+    def do_watermark(path, n_bits, margin, candidates, max_trials, paraphrase_check, key, progress=gr.Progress()):
         try:
             s = Settings(n_bits=int(n_bits), lmbd=defaults.lmbd, margin=float(margin), max_trials=int(max_trials),
                          candidates=int(candidates), temperature=defaults.temperature,
@@ -334,7 +385,8 @@ def build_ui(engine: Engine, defaults: Settings):
             def on_sentence(done, total):
                 progress(done / total, desc=f"Writing sentence {done} of {total}")
 
-            r = engine.watermark(path, s, on_sentence=on_sentence, paraphrase_check=bool(paraphrase_check))
+            r = engine.watermark(path, s, on_sentence=on_sentence, paraphrase_check=bool(paraphrase_check),
+                                 key=key or None)
         except Exception as exc:  # shown to the user
             raise gr.Error(str(exc))
         files = [r["output_paths"][k] for k in ("docx", "pdf", "txt") if k in r["output_paths"]]
@@ -344,12 +396,12 @@ def build_ui(engine: Engine, defaults: Settings):
         summary = (f"**{r['input']['sentences']} sentences rewritten** in {r['seconds']:.0f} s. "
                    f"Fallback rate {g['fallback_rate']:.0%} (sentences kept without a deliberate mark). "
                    f"Mean similarity to the original {r['fidelity']['mean_similarity']:.2f}. "
-                   f"Settings: {s.n_bits} bits, margin {s.margin}. Key fingerprint `{engine.key_id}`.")
+                   f"Settings: {s.n_bits} bits, margin {s.margin}. Key fingerprint `{r['key_id']}`.")
         review = Path(r["review_path"]).read_text(encoding="utf-8")
         return (verdict_html(r["checks"]["as_saved"], "Check of the saved watermarked file"), summary, files,
                 checks_table(r["checks"]), review)
 
-    def do_generate(prompt, title, n_sentences, n_bits, margin, compare, progress=gr.Progress()):
+    def do_generate(prompt, title, n_sentences, n_bits, margin, compare, key, progress=gr.Progress()):
         try:
             s = Settings(n_bits=int(n_bits), lmbd=defaults.lmbd, margin=float(margin), max_trials=defaults.max_trials,
                          candidates=defaults.candidates, temperature=defaults.temperature, alpha=defaults.alpha)
@@ -359,7 +411,7 @@ def build_ui(engine: Engine, defaults: Settings):
                 progress(done / total, desc=f"Writing sentence {done} of {total}")
 
             r = engine.generate(prompt or "", title or "", int(n_sentences), s, compare=bool(compare),
-                                on_sentence=on_sentence)
+                                on_sentence=on_sentence, key=key or None)
         except Exception as exc:
             raise gr.Error(str(exc))
         paths = r["output_paths"]
@@ -368,16 +420,16 @@ def build_ui(engine: Engine, defaults: Settings):
         summary = (f"**{r['sentences']} sentences** in {r['seconds']:.0f} s, "
                    f"{g['attempts_per_accepted_sentence']:.1f} candidates per sentence, fallback rate "
                    f"{g['fallback_rate']:.0%}. Settings: {s.n_bits} bits, margin {s.margin}. "
-                   f"Key fingerprint `{engine.key_id}`.")
+                   f"Key fingerprint `{r['key_id']}`.")
         text = r["text"]
         if r.get("unwatermarked_text"):
             text += "\n\n---\n\n**Same prompt without the watermark (control):**\n\n" + r["unwatermarked_text"]
         return verdict_html(r["checks"]["as_saved"], "Check of the saved document"), summary, text, files, \
             checks_table(r["checks"])
 
-    def do_check(path, n_bits, lmbd, alpha):
+    def do_check(path, n_bits, lmbd, alpha, key):
         try:
-            r = engine.check(path, int(n_bits), float(lmbd), float(alpha))
+            r = engine.check(path, int(n_bits), float(lmbd), float(alpha), key=key or None)
         except Exception as exc:
             raise gr.Error(str(exc))
         out = Path(tempfile.mkdtemp(dir=engine.workdir)) / (Path(path).stem + ".check.json")
@@ -386,16 +438,75 @@ def build_ui(engine: Engine, defaults: Settings):
                 f"{n_bits} bits, lambda {lmbd}")
         return verdict_html(r["checks"]["as_saved"], Path(path).name), info, sentences_html(r.get("sentences", [])), str(out)
 
+    from .keys import generate_key, key_file_name, key_file_text, key_id, parse_key_text
+
+    def key_status(key):
+        if key:
+            return (f"<div class='key-status ok'><b>Using your key</b> · fingerprint <code>{key_id(key)}</code><br>"
+                    "Generate, Watermark and Check all use this key.</div>")
+        if engine.key_id:
+            return (f"<div class='key-status'><b>Using the server key</b> · fingerprint <code>{engine.key_id}</code>"
+                    "<br>Load or generate your own key to use that instead.</div>")
+        return ("<div class='key-status warn'><b>No key set.</b> Generate a new key or load your key file before "
+                "generating, watermarking or checking.</div>")
+
+    def pill_label(key):
+        fp = key_id(key) if key else engine.key_id
+        return f"Key {fp}" if fp else "Set a key"
+
+    def use_key(key, remember):
+        # Returns: session key, browser-stored key, pill, status, file text, file name, paste box
+        stored = key if remember else ""
+        return key, stored, gr.Button(value=pill_label(key)), key_status(key), key_file_text(key), \
+            key_file_name(key), ""
+
+    def on_generate_key(remember):
+        return use_key(generate_key(), remember)
+
+    def on_load_file(path, remember):
+        if not path:
+            raise gr.Error("Choose a key file first.")
+        try:
+            return use_key(parse_key_text(Path(path).read_text(encoding="utf-8", errors="replace")[:4096]), remember)
+        except ValueError as exc:
+            raise gr.Error(str(exc))
+
+    def on_paste(text, remember):
+        try:
+            return use_key(parse_key_text(text or ""), remember)
+        except ValueError as exc:
+            raise gr.Error(str(exc))
+
+    def on_remember(key, remember):
+        return key if (remember and key) else ""
+
+    def on_forget():
+        return "", "", gr.Button(value=pill_label("")), key_status(""), "", "", ""
+
+    def on_load(stored):
+        key = ""
+        if stored:
+            try:
+                key = parse_key_text(stored)
+            except ValueError:
+                key = ""
+        return key, gr.Button(value=pill_label(key)), key_status(key), (key_file_text(key) if key else ""), \
+            (key_file_name(key) if key else ""), bool(key)
+
     pages = ["home", "generate", "watermark", "check", "about"]
     labels = {"home": "Home", "generate": "Generate", "watermark": "Watermark", "check": "Check", "about": "About"}
 
     with gr.Blocks(title="SemStamp document watermark", fill_width=True) as ui:
+        session_key = gr.State("")
+        # Remembered key, kept in this browser's local storage only when the user ticks "Remember".
+        stored_key = gr.BrowserState("", storage_key="semwm_key", secret="semwm-browser-key-storage")
         with gr.Row(elem_id="topbar", equal_height=True):
             gr.HTML(LOGO_HTML, elem_id="logo", min_height=0)
             with gr.Row(elem_id="nav", scale=3):
                 nav = {p: gr.Button(labels[p], variant="primary" if p == "home" else "secondary", size="sm",
                                     elem_classes=["nav-pill"], scale=0, min_width=0) for p in pages}
-            gr.HTML(f"<div class='key-pill'>Key {engine.key_id}</div>", elem_id="keybox", min_height=0)
+            with gr.Row(elem_id="keybox"):
+                key_pill = gr.Button(pill_label(""), elem_classes=["key-pill"], scale=0, min_width=0)
         with gr.Tabs(elem_id="main-tabs") as tabs:
             with gr.Tab("Home", id="home"):
                 with gr.Row(elem_id="hero", equal_height=False):
@@ -438,7 +549,7 @@ def build_ui(engine: Engine, defaults: Settings):
                         gen_files = gr.File(label="Downloads", file_count="multiple")
                         gen_table = gr.Dataframe(headers=["Check", "Valid", "p-value", "Detected"], label="Checks",
                                                  wrap=True, column_widths=["46%", "18%", "20%", "16%"])
-                gen_btn.click(do_generate, [gen_prompt, gen_title, gen_n, gen_bits, gen_margin, gen_compare],
+                gen_btn.click(do_generate, [gen_prompt, gen_title, gen_n, gen_bits, gen_margin, gen_compare, session_key],
                               [gen_verdict, gen_summary, gen_text, gen_files, gen_table], concurrency_limit=1)
             with gr.Tab("Add watermark", id="watermark"):
                 gr.HTML(page_head("Watermark a document", "Upload a DOCX, PDF, TXT or Markdown file. Its prose is rewritten fact by fact; DOCX layout is kept."), min_height=0)
@@ -467,7 +578,7 @@ def build_ui(engine: Engine, defaults: Settings):
                                                 column_widths=["46%", "18%", "20%", "16%"])
                         with gr.Accordion("Review: original and rewrite side by side", open=False):
                             wm_review = gr.Markdown()
-                wm_btn.click(do_watermark, [wm_file, wm_bits, wm_margin, wm_cands, wm_trials, wm_para],
+                wm_btn.click(do_watermark, [wm_file, wm_bits, wm_margin, wm_cands, wm_trials, wm_para, session_key],
                              [wm_verdict, wm_summary, wm_files, wm_table, wm_review], concurrency_limit=1)
             with gr.Tab("Check for watermark", id="check"):
                 gr.HTML(page_head("Check for the watermark", "Upload any document. Every sentence is scored with your key and compared with chance."), min_height=0)
@@ -486,8 +597,29 @@ def build_ui(engine: Engine, defaults: Settings):
                         ck_info = gr.Markdown()
                         ck_sents = gr.HTML()
                         ck_json = gr.File(label="Full result (JSON)")
-                ck_btn.click(do_check, [ck_file, ck_bits, ck_lmbd, ck_alpha], [ck_verdict, ck_info, ck_sents, ck_json],
+                ck_btn.click(do_check, [ck_file, ck_bits, ck_lmbd, ck_alpha, session_key],
+                         [ck_verdict, ck_info, ck_sents, ck_json],
                              concurrency_limit=4)
+            with gr.Tab("Key", id="key"):
+                gr.HTML(page_head("Your watermark key", "The key decides which sentences count as valid. Use the "
+                                  "same key to generate, watermark and check."), min_height=0)
+                with gr.Row(equal_height=False):
+                    with gr.Column(scale=1, elem_classes=["panel"]):
+                        gr.HTML("<div class='step'><span>1</span>Create a new key</div>", min_height=0)
+                        new_key_btn = gr.Button("Generate a new key", variant="primary")
+                        gr.HTML("<div class='step'><span>2</span>Or load the key file you saved</div>", min_height=0)
+                        key_upload = gr.File(label="Key file (.txt)", file_types=[".txt"], type="filepath")
+                        key_paste = gr.Textbox(label="Or paste a key", type="password", max_lines=1)
+                        paste_btn = gr.Button("Use pasted key", variant="secondary")
+                        remember = gr.Checkbox(value=False, label="Remember this key on this device (stored in this "
+                                                                  "browser)")
+                        forget_btn = gr.Button("Forget the key on this device", variant="secondary", size="sm")
+                    with gr.Column(scale=1, elem_classes=["panel"]):
+                        key_state_html = gr.HTML(key_status(""), min_height=0)
+                        download_btn = gr.Button("Download key file", variant="primary")
+                        key_file_box = gr.Textbox(visible=False)
+                        key_name_box = gr.Textbox(visible=False)
+                        gr.Markdown(KEY_HELP)
             with gr.Tab("How it works", id="about"):
                 gr.HTML(page_head("How it works", "SemStamp hides the watermark in the meaning of sentences."), min_height=0)
                 gr.Markdown(ABOUT, elem_classes=["panel"])
@@ -501,6 +633,18 @@ def build_ui(engine: Engine, defaults: Settings):
         for p, btn in card_btns.items():
             btn.click(lambda p=p: go(p), None, outs, queue=False)
         hero_btn.click(lambda: go("check"), None, outs, queue=False)
+        key_pill.click(lambda: go("key"), None, outs, queue=False)
+
+        key_outs = [session_key, stored_key, key_pill, key_state_html, key_file_box, key_name_box, key_paste]
+        new_key_btn.click(on_generate_key, [remember], key_outs, queue=False).then(
+            None, [key_file_box, key_name_box], None, js=DOWNLOAD_JS)
+        key_upload.upload(on_load_file, [key_upload, remember], key_outs, queue=False)
+        paste_btn.click(on_paste, [key_paste, remember], key_outs, queue=False)
+        remember.change(on_remember, [session_key, remember], [stored_key], queue=False)
+        forget_btn.click(on_forget, None, key_outs, queue=False).then(lambda: False, None, [remember], queue=False)
+        download_btn.click(None, [key_file_box, key_name_box], None, js=DOWNLOAD_JS)
+        ui.load(on_load, [stored_key], [session_key, key_pill, key_state_html, key_file_box, key_name_box, remember],
+                queue=False)
     return ui
 
 
@@ -543,7 +687,10 @@ def main(argv=None) -> None:
 
     from .rewrite.cli import load_key
 
-    engine = Engine(load_key(args.key_file), device=args.device, model_path=args.model)
+    server_key = load_key(args.key_file, required=False)
+    if not server_key:
+        print("No SEMWM_KEY or --key-file: users set their own key on the Key page.", flush=True)
+    engine = Engine(server_key, device=args.device, model_path=args.model)
     if args.preload:
         _ = engine.lm
     ui = build_ui(engine, Settings(n_bits=args.n_bits, margin=args.margin))

@@ -19,14 +19,20 @@ from pathlib import Path
 from ..common import config as C
 
 
-def load_key(key_file: str | None) -> str:
-    if key_file:
-        key = Path(key_file).read_text(encoding="utf-8").strip()
-    else:
-        key = os.environ.get("SEMWM_KEY", "").strip()
-    if len(key) < 12:
+def load_key(key_file: str | None, required: bool = True) -> str | None:
+    """Key from --key-file (a key file saved by the app, or a file holding just the key) or SEMWM_KEY."""
+    from ..keys import parse_key_text, validate_key
+
+    try:
+        if key_file:
+            return parse_key_text(Path(key_file).read_text(encoding="utf-8"))
+        if os.environ.get("SEMWM_KEY", "").strip():
+            return validate_key(os.environ["SEMWM_KEY"])
+    except (OSError, ValueError) as exc:
+        sys.exit(f"Key problem: {exc}")
+    if required:
         sys.exit("Set a secret key of at least 12 characters in SEMWM_KEY or pass --key-file.")
-    return key
+    return None
 
 
 def cmd_watermark(args) -> None:

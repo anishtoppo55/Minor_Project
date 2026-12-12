@@ -85,7 +85,7 @@ development laptop (see Limits). For a quick pipeline check use small settings a
 
 ## Web app
 
-`semwm.app` is a web page with three tools: **Generate with watermark** (type a prompt such as "write a short story
+`semwm.app` is a web page with three tools and a **Key** page (generate a random key and download it as a key file, load a saved key file or paste a key, optionally remember it in this browser; the file also works with `--key-file` on the command line): **Generate with watermark** (type a prompt such as "write a short story
 about ..."; the model writes the text sentence by sentence and SemStamp keeps only sentences in valid regions, which is
 the published method; optional unwatermarked version of the same prompt as a control; DOCX, PDF and TXT downloads),
 **Add watermark** (upload DOCX, PDF, TXT or Markdown; download the watermarked DOCX,

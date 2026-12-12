@@ -28,7 +28,9 @@ def sha256_file(path: str | Path) -> str:
 
 def key_id(secret_key: str) -> str:
     """Short public fingerprint of the key (SHA-256 prefix); safe to store in reports."""
-    return hashlib.sha256(("semwm-key-id|" + secret_key).encode()).hexdigest()[:12]
+    from ..keys import key_id as _key_id
+
+    return _key_id(secret_key)
 
 
 def make_partition(encoder, secret_key: str, cfg: SemStampConfig | None = None) -> LSHPartition:

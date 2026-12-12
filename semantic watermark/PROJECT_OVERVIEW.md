@@ -104,6 +104,11 @@ Every watermarking run also checks its own output: the saved file read back from
 document and a wrong key (both controls should be "not detected"), and simple attacks (sentence reordering and
 deletion, synonym swaps, simulated OCR errors).
 
+**Key page.** Generate a random 256-bit key and download it as a small text file, or load a key file you saved
+earlier (or paste the key). The same key is used for generating, watermarking and checking, and the file also
+works on the command line (`--key-file`). *Remember on this device* keeps the key in the browser's local storage;
+leave it off on shared computers. A key set as a Kaggle or Colab secret is only a fallback.
+
 ### 3.1 How an existing document is watermarked ("fact by fact")
 
 Paraphrasing a fixed sentence almost never moves it to another region; that is exactly why SemStamp resists

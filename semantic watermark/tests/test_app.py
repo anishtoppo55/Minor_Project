@@ -57,3 +57,48 @@ def test_engine_check_on_a_plain_document(tmp_path):
     assert "app-test-key" not in str(r)
     with pytest.raises(ValueError):
         Engine("short")
+
+
+def test_key_file_roundtrip_and_validation(tmp_path):
+    from semwm.keys import generate_key, key_file_name, key_file_text, key_id, parse_key_text, validate_key
+
+    key = generate_key()
+    assert len(key) == 43 and generate_key() != key
+    text = key_file_text(key)
+    assert parse_key_text(text) == key and f"Fingerprint: {key_id(key)}" in text
+    assert key_file_name(key) == f"semwm-key-{key_id(key)}.txt"
+    assert parse_key_text("  my-own-long-key-123  \n") == "my-own-long-key-123"
+    for bad in ("short", "has a space inside it", "# only a comment\n", ""):
+        with pytest.raises(ValueError):
+            parse_key_text(bad)
+    with pytest.raises(ValueError):
+        validate_key("x" * 600)
+    # The CLI reads the same file format.
+    from semwm.rewrite.cli import load_key
+
+    f = tmp_path / key_file_name(key)
+    f.write_text(text)
+    assert load_key(str(f)) == key
+
+
+def test_key_id_matches_reports():
+    from semwm.keys import key_id
+    from semwm.rewrite.verify import key_id as report_key_id
+
+    assert key_id("abcdefghijklmnop") == report_key_id("abcdefghijklmnop")
+
+
+@pytest.mark.skipif(not (Path(ENCODER_PATH).exists() and Path(EVAL_ENCODER_PATH).exists()),
+                    reason="encoders not downloaded")
+def test_engine_without_server_key_uses_request_keys(tmp_path):
+    from semwm.app import Engine
+
+    engine = Engine(None, device="cpu", workdir=str(tmp_path))
+    doc = tmp_path / "d.md"
+    doc.write_text("The sun rises in the east every day. Birds start singing at dawn. People wake up and make "
+                   "breakfast. Children walk to school with friends. Shops open their doors at nine.\n")
+    with pytest.raises(ValueError, match="No key set"):
+        engine.check(str(doc), 4, 0.25, 0.01)
+    a = engine.check(str(doc), 4, 0.25, 0.01, key="first-user-key-123")
+    b = engine.check(str(doc), 4, 0.25, 0.01, key="second-user-key-456")
+    assert a["key_id"] != b["key_id"] and engine.key_id is None
