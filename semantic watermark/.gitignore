@@ -1,9 +1,0 @@
-# Official SemStamp clone (no license file upstream; fetched by scripts/setup_assets.py)
-official/
-__pycache__/
-# Scratch and bulky run outputs
-data/transformed/work/
-results/logs/*
-!results/logs/.gitkeep
-# Kaggle downloads (run outputs, can be large)
-kaggle_output*/

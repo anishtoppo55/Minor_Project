@@ -1,18 +1,25 @@
+# Python and local environments
 __pycache__/
 *.pyc
 .pytest_cache/
-.roundtrip-work/
 .venv/
 venv/
 
-# Never commit the real watermark key
+# Never commit a real watermark key
 .env
+semwm-key-*.txt
 
-# Generated text (can be large)
-outputs/**/*.jsonl
-
-# Local model weights
+# Downloaded by scripts/setup_assets.py: model weights, NLTK data, official SemStamp clone (no upstream license)
 models/
+official/
 
-# Separate clone of parthwhy/Minor_Project (its history is already merged into parth-v2)
+# Run outputs (can be large)
+data/transformed/work/
+results/logs/*
+!results/logs/.gitkeep
+kaggle_output*/
+outputs/
+
+# Other local working folders
 Minor_Project/
+semantic watermark/
