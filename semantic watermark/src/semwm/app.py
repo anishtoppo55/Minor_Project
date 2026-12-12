@@ -193,6 +193,133 @@ def checks_table(checks: dict) -> list[list]:
     return rows
 
 
+
+# ---------------------------------------------------------------- look and feel
+NAVY, NAVY_CARD, ORANGE, INK_SOFT, PAPER = "#0d3447", "#174b60", "#ef5d23", "#6b7a85", "#f3f3f1"
+
+LOGO_HTML = ("<div class='logo'><svg width='30' height='26' viewBox='0 0 30 26' aria-hidden='true'>"
+             "<path d='M3 22 C3 8, 13 4, 15 12 C17 20, 27 16, 27 4' fill='none' stroke='#ef5d23' stroke-width='5' "
+             "stroke-linecap='round'/></svg><span>SemStamp</span></div>")
+HERO_HTML = ("<div class='hero'><h1>Watermark Text<br>by Its Meaning</h1>"
+             "<p>Hide a secret, checkable signal in what a language model writes. Generate new text, watermark your "
+             "own documents, and verify any file with your private key.</p></div>")
+CARDS = {
+    "generate": ("Generate", "Write with a Watermark",
+                 "Give the model a prompt. It writes sentence by sentence and keeps only sentences that fit your key.",
+                 False),
+    "watermark": ("Rewrite", "Watermark a Document",
+                  "Upload a DOCX or PDF. Its prose is reworded fact by fact while layout, headings and tables stay.",
+                  True),
+    "check": ("Verify", "Check for the Watermark",
+              "Upload any file to see the verdict, the p-value and every sentence coloured by your key.", False),
+}
+
+
+def page_head(title: str, subtitle: str) -> str:
+    return f"<div class='page-head'><h2>{html.escape(title)}</h2><p>{html.escape(subtitle)}</p></div>"
+
+
+HEAD = ("<link rel='preconnect' href='https://fonts.googleapis.com'>"
+        "<link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700"
+        "&display=swap'>")
+
+CSS = """
+:root, .dark { --navy: #0d3447; --navy-card: #174b60; --orange: #ef5d23; --soft: #6b7a85; --paper: #f3f3f1; }
+body, gradio-app, .gradio-container { background: var(--paper) !important; }
+.gradio-container {
+  font-family: 'Space Grotesk', 'DejaVu Sans', Arial, sans-serif !important; color: var(--navy);
+  width: 100% !important; max-width: 1280px !important; margin: 0 auto !important; padding: 0 24px 40px !important;
+  background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(16.666% - 1px),
+                    rgba(13, 52, 71, .07) calc(16.666% - 1px), rgba(13, 52, 71, .07) 16.666%) !important;
+}
+footer { display: none !important; }
+.gradio-container .prose, .gradio-container p, .gradio-container label span { font-family: inherit !important; }
+
+/* top bar */
+#topbar { align-items: center; padding: 14px 0; border-bottom: 1px solid rgba(13,52,71,.08); margin-bottom: 8px;
+          background: transparent; gap: 12px; }
+#topbar > * { flex: 1 1 0; }
+.logo svg { flex: 0 0 auto; width: 30px; height: 26px; }
+#main-tabs, #main-tabs > div, #main-tabs .tabitem { width: 100% !important; }
+#main-tabs .label-wrap { overflow: hidden !important; }
+#main-tabs .label-wrap span { white-space: normal; text-align: left; }
+.logo { display: flex; align-items: center; gap: 8px; font-size: 26px; font-weight: 600; color: var(--navy); }
+#nav { justify-content: center; gap: 8px; flex-wrap: nowrap; background: transparent; }
+#keybox { display: flex; justify-content: flex-end; }
+.key-pill { margin-left: auto; width: fit-content; background: var(--orange); color: #fff; border-radius: 999px;
+            padding: 8px 18px; font-weight: 500; font-size: 15px; white-space: nowrap; }
+button.nav-pill, button.cta, button.card-link { flex: 0 0 auto !important; width: auto !important;
+                                                min-width: max-content !important; }
+button.nav-pill { border-radius: 999px !important; padding: 7px 18px !important; font-weight: 500 !important;
+                  font-size: 14px !important; box-shadow: none !important; }
+button.nav-pill.secondary { background: #fff !important; color: var(--navy) !important;
+                            border: 1px solid rgba(13,52,71,.18) !important; }
+button.nav-pill.primary { background: var(--navy) !important; color: #fff !important; border: 1px solid var(--navy) !important; }
+
+/* hide the built-in tab strip: the pills drive the tabs */
+#main-tabs > .tab-wrapper, #main-tabs > div > [role='tablist'], #main-tabs [role='tablist'] { display: none !important; }
+#main-tabs, #main-tabs > div { border: none !important; background: transparent !important; padding: 0 !important; }
+
+/* hero */
+#hero { align-items: flex-end; justify-content: space-between; margin: 110px 0 26px; background: transparent;
+        flex-wrap: nowrap; }
+#hero > :first-child { flex: 1 1 auto; }
+.hero h1 { font-size: clamp(44px, 6vw, 76px); line-height: 1.02; font-weight: 500; letter-spacing: -1.5px;
+           color: var(--navy); margin: 0 0 18px; }
+.hero p { font-size: 17px; color: var(--soft); max-width: 560px; margin: 0; line-height: 1.45; }
+button.cta { background: var(--orange) !important; color: #fff !important; border: none !important;
+             border-radius: 999px !important; padding: 12px 26px !important; font-size: 17px !important;
+             font-weight: 500 !important; white-space: nowrap; align-self: flex-end; }
+
+/* cards */
+#cards { gap: 14px; background: transparent; }
+.card { background: #fff !important; border-radius: 18px !important; padding: 26px 24px 20px !important;
+        min-height: 230px; border: 1px solid rgba(13,52,71,.06) !important; box-shadow: none !important;
+        justify-content: space-between; }
+.card-dark { background: var(--navy-card) !important; }
+.card-tag { display: flex; align-items: center; gap: 10px; font-size: 16px; color: var(--navy); margin-bottom: 64px; }
+.card-tag .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--navy); display: inline-block; }
+.card-title { font-size: 23px; font-weight: 500; color: var(--navy); margin-bottom: 8px; }
+.card-text { font-size: 14px; color: var(--soft); line-height: 1.4; }
+.card-dark .card-tag, .card-dark .card-title { color: #fff; }
+.card-dark .card-tag .dot { background: var(--orange); }
+.card-dark .card-text { color: #a9c3cf; }
+button.card-link { background: transparent !important; border: none !important; box-shadow: none !important;
+                   color: var(--orange) !important; padding: 0 !important; font-weight: 600 !important;
+                   align-self: flex-start; }
+.meta { margin-top: 18px; font-size: 13px; color: var(--soft); }
+
+/* tool pages */
+.page-head { margin: 36px 0 18px; }
+.page-head h2 { font-size: 42px; font-weight: 500; letter-spacing: -1px; color: var(--navy); margin: 0 0 8px; }
+.page-head p { color: var(--soft); font-size: 16px; margin: 0; }
+#main-tabs .block, #main-tabs .form { border-radius: 14px !important; }
+#main-tabs .gr-group, .panel { background: #fff; border-radius: 18px; padding: 22px; }
+#main-tabs button.primary:not(.nav-pill) { background: var(--orange) !important; border: none !important;
+                                          border-radius: 999px !important; color: #fff !important; }
+"""
+
+
+def theme():
+    import gradio as gr
+
+    return gr.themes.Base(
+        primary_hue=gr.themes.Color(c50="#fff1ea", c100="#ffdccb", c200="#ffbd9f", c300="#ff9a70", c400="#f77a45",
+                                    c500="#ef5d23", c600="#d94c15", c700="#b33c10", c800="#8c300f", c900="#6b250c",
+                                    c950="#3d1406"),
+        neutral_hue="slate", radius_size="lg",
+        font=["Space Grotesk", "DejaVu Sans", "Arial", "sans-serif"],
+    ).set(body_background_fill=PAPER, block_border_width="1px", block_shadow="none",
+          button_primary_background_fill=ORANGE, button_primary_background_fill_hover="#d94c15",
+          button_primary_text_color="#ffffff", body_text_color=NAVY, block_title_text_color=NAVY,
+          slider_color=ORANGE, checkbox_background_color_selected=ORANGE, color_accent=ORANGE)
+
+
+def launch_style() -> dict:
+    """Pass to Blocks.launch(): Gradio 6 takes theme, css and head at launch time."""
+    return {"theme": theme(), "css": CSS, "head": HEAD}
+
+
 # ---------------------------------------------------------------- UI
 def build_ui(engine: Engine, defaults: Settings):
     import gradio as gr
@@ -259,86 +386,121 @@ def build_ui(engine: Engine, defaults: Settings):
                 f"{n_bits} bits, lambda {lmbd}")
         return verdict_html(r["checks"]["as_saved"], Path(path).name), info, sentences_html(r.get("sentences", [])), str(out)
 
-    with gr.Blocks(title="SemStamp document watermark") as ui:
-        gr.Markdown("# SemStamp document watermark\n"
-                    "Have the language model write a new watermarked text, add a meaning-level watermark to an "
-                    "existing document by rewriting it, or check whether a document carries the watermark of this key.")
-        gr.Markdown(f"Key fingerprint `{engine.key_id}` · generator `{Path(engine.model_path).name}` · "
-                    f"device `{engine.device}`")
-        with gr.Tab("Generate with watermark"):
-            with gr.Row():
-                with gr.Column(scale=1):
-                    gen_prompt = gr.Textbox(label="What should the model write?", lines=4,
-                                            placeholder="Write a short story about a lighthouse keeper who finds a "
-                                                        "message in a bottle.")
-                    gen_title = gr.Textbox(label="Title (optional)")
-                    gen_n = gr.Slider(6, 60, value=15, step=1, label="Number of sentences")
-                    gen_compare = gr.Checkbox(value=True, label="Also write an unwatermarked version for comparison")
-                    with gr.Accordion("Settings", open=False):
-                        gen_bits = gr.Slider(2, 6, value=defaults.n_bits, step=1, label="LSH bits")
-                        gen_margin = gr.Slider(0.0, 0.03, value=defaults.margin, step=0.005,
-                                               label="Margin (official 0.02; higher is more robust but slower)")
-                    gen_btn = gr.Button("Generate", variant="primary")
-                    gr.Markdown("The model writes one sentence at a time and keeps only sentences whose meaning "
-                                "region is valid for your key. Short texts give weak evidence: use 15 sentences or "
-                                "more.")
-                with gr.Column(scale=2):
-                    gen_verdict = gr.HTML()
-                    gen_summary = gr.Markdown()
-                    gen_text = gr.Markdown()
-                    gen_files = gr.File(label="Downloads", file_count="multiple")
-                    gen_table = gr.Dataframe(headers=["Check", "Valid", "p-value", "Detected"], label="Checks",
-                                             wrap=True, column_widths=["46%", "18%", "20%", "16%"])
-            gen_btn.click(do_generate, [gen_prompt, gen_title, gen_n, gen_bits, gen_margin, gen_compare],
-                          [gen_verdict, gen_summary, gen_text, gen_files, gen_table], concurrency_limit=1)
-        with gr.Tab("Add watermark"):
-            with gr.Row():
-                with gr.Column(scale=1):
-                    wm_file = gr.File(label="Document (.docx, .pdf, .txt, .md)", file_types=list(ALLOWED),
-                                      type="filepath")
-                    with gr.Accordion("Settings", open=False):
-                        wm_bits = gr.Slider(2, 6, value=defaults.n_bits, step=1, label="LSH bits")
-                        wm_margin = gr.Slider(0.0, 0.03, value=defaults.margin, step=0.005,
-                                              label="Margin (official 0.02; higher is more robust but rarely embeds)")
-                        wm_cands = gr.Slider(4, 64, value=defaults.candidates, step=4, label="Candidates per batch")
-                        wm_trials = gr.Slider(20, 300, value=defaults.max_trials, step=10,
-                                              label="Max candidates per sentence")
-                        wm_para = gr.Checkbox(value=False, label="Also test LLM paraphrase (slower)")
-                    wm_btn = gr.Button("Add watermark", variant="primary")
-                    gr.Markdown("DOCX files keep their layout; only prose paragraphs are rewritten. "
-                                "A 50-sentence document takes about 10 to 15 minutes on a Kaggle T4. "
-                                "Read the review before using the rewrite.")
-                with gr.Column(scale=2):
-                    wm_verdict = gr.HTML()
-                    wm_summary = gr.Markdown()
-                    wm_files = gr.File(label="Downloads", file_count="multiple")
-                    wm_table = gr.Dataframe(headers=["Check", "Valid", "p-value", "Detected"],
-                                            label="Checks run on the output", wrap=True,
-                                            column_widths=["46%", "18%", "20%", "16%"])
-                    with gr.Accordion("Review: original and rewrite side by side", open=False):
-                        wm_review = gr.Markdown()
-            wm_btn.click(do_watermark, [wm_file, wm_bits, wm_margin, wm_cands, wm_trials, wm_para],
-                         [wm_verdict, wm_summary, wm_files, wm_table, wm_review], concurrency_limit=1)
-        with gr.Tab("Check for watermark"):
-            with gr.Row():
-                with gr.Column(scale=1):
-                    ck_file = gr.File(label="Document (.docx, .pdf, .txt, .md)", file_types=list(ALLOWED),
-                                      type="filepath")
-                    with gr.Accordion("Detection settings (must match the watermarking run)", open=False):
-                        ck_bits = gr.Slider(2, 6, value=defaults.n_bits, step=1, label="LSH bits")
-                        ck_lmbd = gr.Slider(0.125, 0.5, value=defaults.lmbd, step=0.125, label="Lambda (valid share)")
-                        ck_alpha = gr.Dropdown([0.05, 0.01, 0.001, 0.0001], value=defaults.alpha,
-                                               label="Significance level alpha")
-                    ck_btn = gr.Button("Check document", variant="primary")
-                with gr.Column(scale=2):
-                    ck_verdict = gr.HTML()
-                    ck_info = gr.Markdown()
-                    ck_sents = gr.HTML()
-                    ck_json = gr.File(label="Full result (JSON)")
-            ck_btn.click(do_check, [ck_file, ck_bits, ck_lmbd, ck_alpha], [ck_verdict, ck_info, ck_sents, ck_json],
-                         concurrency_limit=4)
-        with gr.Tab("How it works"):
-            gr.Markdown(ABOUT)
+    pages = ["home", "generate", "watermark", "check", "about"]
+    labels = {"home": "Home", "generate": "Generate", "watermark": "Watermark", "check": "Check", "about": "About"}
+
+    with gr.Blocks(title="SemStamp document watermark", fill_width=True) as ui:
+        with gr.Row(elem_id="topbar", equal_height=True):
+            gr.HTML(LOGO_HTML, elem_id="logo", min_height=0)
+            with gr.Row(elem_id="nav", scale=3):
+                nav = {p: gr.Button(labels[p], variant="primary" if p == "home" else "secondary", size="sm",
+                                    elem_classes=["nav-pill"], scale=0, min_width=0) for p in pages}
+            gr.HTML(f"<div class='key-pill'>Key {engine.key_id}</div>", elem_id="keybox", min_height=0)
+        with gr.Tabs(elem_id="main-tabs") as tabs:
+            with gr.Tab("Home", id="home"):
+                with gr.Row(elem_id="hero", equal_height=False):
+                    gr.HTML(HERO_HTML, min_height=0)
+                    hero_btn = gr.Button("Check a document", elem_classes=["cta"], scale=0, min_width=0)
+                with gr.Row(elem_id="cards", equal_height=True):
+                    card_btns = {}
+                    for page, (tag, title, text, dark) in CARDS.items():
+                        with gr.Column(elem_classes=["card"] + (["card-dark"] if dark else []), min_width=240):
+                            gr.HTML(f"<div class='card-tag'><span class='dot'></span>{tag}</div>"
+                                    f"<div class='card-title'>{title}</div><div class='card-text'>{text}</div>",
+                                    min_height=0)
+                            card_btns[page] = gr.Button("Open  →", elem_classes=["card-link"], size="sm", scale=0,
+                                                        min_width=0)
+                gr.HTML(f"<div class='meta'>Generator <b>{Path(engine.model_path).name}</b> · device "
+                        f"<b>{engine.device}</b> · demo settings: {defaults.n_bits} LSH bits, lambda {defaults.lmbd}, "
+                        f"margin {defaults.margin}</div>", min_height=0)
+            with gr.Tab("Generate with watermark", id="generate"):
+                gr.HTML(page_head("Write with a watermark", "Give the model a prompt. It writes sentence by sentence and keeps only sentences whose meaning fits your key."), min_height=0)
+                with gr.Row():
+                    with gr.Column(scale=1):
+                        gen_prompt = gr.Textbox(label="What should the model write?", lines=4,
+                                                placeholder="Write a short story about a lighthouse keeper who finds a "
+                                                            "message in a bottle.")
+                        gen_title = gr.Textbox(label="Title (optional)")
+                        gen_n = gr.Slider(6, 60, value=15, step=1, label="Number of sentences")
+                        gen_compare = gr.Checkbox(value=True, label="Also write an unwatermarked version for comparison")
+                        with gr.Accordion("Settings", open=False):
+                            gen_bits = gr.Slider(2, 6, value=defaults.n_bits, step=1, label="LSH bits")
+                            gen_margin = gr.Slider(0.0, 0.03, value=defaults.margin, step=0.005,
+                                                   label="Margin (official 0.02; higher is more robust but slower)")
+                        gen_btn = gr.Button("Generate", variant="primary")
+                        gr.Markdown("The model writes one sentence at a time and keeps only sentences whose meaning "
+                                    "region is valid for your key. Short texts give weak evidence: use 15 sentences or "
+                                    "more.")
+                    with gr.Column(scale=2):
+                        gen_verdict = gr.HTML()
+                        gen_summary = gr.Markdown()
+                        gen_text = gr.Markdown()
+                        gen_files = gr.File(label="Downloads", file_count="multiple")
+                        gen_table = gr.Dataframe(headers=["Check", "Valid", "p-value", "Detected"], label="Checks",
+                                                 wrap=True, column_widths=["46%", "18%", "20%", "16%"])
+                gen_btn.click(do_generate, [gen_prompt, gen_title, gen_n, gen_bits, gen_margin, gen_compare],
+                              [gen_verdict, gen_summary, gen_text, gen_files, gen_table], concurrency_limit=1)
+            with gr.Tab("Add watermark", id="watermark"):
+                gr.HTML(page_head("Watermark a document", "Upload a DOCX, PDF, TXT or Markdown file. Its prose is rewritten fact by fact; DOCX layout is kept."), min_height=0)
+                with gr.Row():
+                    with gr.Column(scale=1):
+                        wm_file = gr.File(label="Document (.docx, .pdf, .txt, .md)", file_types=list(ALLOWED),
+                                          type="filepath")
+                        with gr.Accordion("Settings", open=False):
+                            wm_bits = gr.Slider(2, 6, value=defaults.n_bits, step=1, label="LSH bits")
+                            wm_margin = gr.Slider(0.0, 0.03, value=defaults.margin, step=0.005,
+                                                  label="Margin (official 0.02; higher is more robust but rarely embeds)")
+                            wm_cands = gr.Slider(4, 64, value=defaults.candidates, step=4, label="Candidates per batch")
+                            wm_trials = gr.Slider(20, 300, value=defaults.max_trials, step=10,
+                                                  label="Max candidates per sentence")
+                            wm_para = gr.Checkbox(value=False, label="Also test LLM paraphrase (slower)")
+                        wm_btn = gr.Button("Add watermark", variant="primary")
+                        gr.Markdown("DOCX files keep their layout; only prose paragraphs are rewritten. "
+                                    "A 50-sentence document takes about 10 to 15 minutes on a Kaggle T4. "
+                                    "Read the review before using the rewrite.")
+                    with gr.Column(scale=2):
+                        wm_verdict = gr.HTML()
+                        wm_summary = gr.Markdown()
+                        wm_files = gr.File(label="Downloads", file_count="multiple")
+                        wm_table = gr.Dataframe(headers=["Check", "Valid", "p-value", "Detected"],
+                                                label="Checks run on the output", wrap=True,
+                                                column_widths=["46%", "18%", "20%", "16%"])
+                        with gr.Accordion("Review: original and rewrite side by side", open=False):
+                            wm_review = gr.Markdown()
+                wm_btn.click(do_watermark, [wm_file, wm_bits, wm_margin, wm_cands, wm_trials, wm_para],
+                             [wm_verdict, wm_summary, wm_files, wm_table, wm_review], concurrency_limit=1)
+            with gr.Tab("Check for watermark", id="check"):
+                gr.HTML(page_head("Check for the watermark", "Upload any document. Every sentence is scored with your key and compared with chance."), min_height=0)
+                with gr.Row():
+                    with gr.Column(scale=1):
+                        ck_file = gr.File(label="Document (.docx, .pdf, .txt, .md)", file_types=list(ALLOWED),
+                                          type="filepath")
+                        with gr.Accordion("Detection settings (must match the watermarking run)", open=False):
+                            ck_bits = gr.Slider(2, 6, value=defaults.n_bits, step=1, label="LSH bits")
+                            ck_lmbd = gr.Slider(0.125, 0.5, value=defaults.lmbd, step=0.125, label="Lambda (valid share)")
+                            ck_alpha = gr.Dropdown([0.05, 0.01, 0.001, 0.0001], value=defaults.alpha,
+                                                   label="Significance level alpha")
+                        ck_btn = gr.Button("Check document", variant="primary")
+                    with gr.Column(scale=2):
+                        ck_verdict = gr.HTML()
+                        ck_info = gr.Markdown()
+                        ck_sents = gr.HTML()
+                        ck_json = gr.File(label="Full result (JSON)")
+                ck_btn.click(do_check, [ck_file, ck_bits, ck_lmbd, ck_alpha], [ck_verdict, ck_info, ck_sents, ck_json],
+                             concurrency_limit=4)
+            with gr.Tab("How it works", id="about"):
+                gr.HTML(page_head("How it works", "SemStamp hides the watermark in the meaning of sentences."), min_height=0)
+                gr.Markdown(ABOUT, elem_classes=["panel"])
+
+        def go(page):
+            return [gr.Tabs(selected=page)] + [gr.Button(variant="primary" if p == page else "secondary") for p in pages]
+
+        outs = [tabs] + [nav[p] for p in pages]
+        for p in pages:
+            nav[p].click(lambda p=p: go(p), None, outs, queue=False)
+        for p, btn in card_btns.items():
+            btn.click(lambda p=p: go(p), None, outs, queue=False)
+        hero_btn.click(lambda: go("check"), None, outs, queue=False)
     return ui
 
 
@@ -393,6 +555,7 @@ def main(argv=None) -> None:
             print(f"\nLogin: user 'semwm', password {password}\n", flush=True)
         auth = ("semwm", password)
     ui.queue(default_concurrency_limit=1).launch(server_name=args.host, server_port=args.port, share=args.share,
+                                                 **launch_style(),
                                                  auth=auth, max_file_size=f"{MAX_MB}mb",
                                                  allowed_paths=[str(engine.workdir)])
 
