@@ -259,12 +259,38 @@ def page_head(title: str, subtitle: str) -> str:
     return f"<div class='page-head'><h2>{html.escape(title)}</h2><p>{html.escape(subtitle)}</p></div>"
 
 
-HEAD = ("<link rel='preconnect' href='https://fonts.googleapis.com'>"
+# Always use the light theme: the design paints light backgrounds, so Gradio's dark theme (picked when the
+# browser or system prefers dark) would give white text on white. Redirect to ?__theme=light and keep the
+# 'dark' class off the page if anything adds it later.
+FORCE_LIGHT_JS = """<script>
+(function () {
+  var url = new URL(window.location.href);
+  if (url.searchParams.get('__theme') !== 'light') {
+    url.searchParams.set('__theme', 'light');
+    window.location.replace(url.toString());
+    return;
+  }
+  function light() {
+    document.documentElement.classList.remove('dark');
+    if (document.body) document.body.classList.remove('dark');
+  }
+  var watch = function (el) {
+    if (el) new MutationObserver(light).observe(el, {attributes: true, attributeFilter: ['class']});
+  };
+  light();
+  watch(document.documentElement);
+  if (document.body) { watch(document.body); }
+  else { document.addEventListener('DOMContentLoaded', function () { light(); watch(document.body); }); }
+})();
+</script>"""
+
+HEAD = (FORCE_LIGHT_JS + "<meta name='color-scheme' content='light'>"
+        "<link rel='preconnect' href='https://fonts.googleapis.com'>"
         "<link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700"
         "&display=swap'>")
 
 CSS = """
-:root, .dark { --navy: #0d3447; --navy-card: #174b60; --orange: #ef5d23; --soft: #6b7a85; --paper: #f3f3f1; }
+:root, .dark { color-scheme: light; --navy: #0d3447; --navy-card: #174b60; --orange: #ef5d23; --soft: #6b7a85; --paper: #f3f3f1; }
 body, gradio-app, .gradio-container { background: var(--paper) !important; }
 .gradio-container {
   font-family: 'Space Grotesk', 'DejaVu Sans', Arial, sans-serif !important; color: var(--navy);
