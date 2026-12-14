@@ -1,0 +1,60 @@
+{
+  "title": "Music Streaming System Design",
+  "prompt": "Explain the following proposal for a fictional Spotify-style music app in about 120 words. Use the notes as the source. Write plain prose with no headings. Proposal: A playback API checks the listener's access and returns a short-lived streaming URL. Audio files live in object storage. A CDN caches audio chunks near listeners. A playlist service stores the ordered track IDs in a database. Popular tracks stay in cache during traffic spikes. Focus on how a listener presses play and how the design handles many listeners.",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "samplingSeed": 42,
+  "maxTokens": 220,
+  "bonus": 2.5,
+  "greenFraction": 0.5,
+  "context": [
+    {
+      "text": "The",
+      "id": 785
+    },
+    {
+      "text": " playback",
+      "id": 31959
+    },
+    {
+      "text": " service",
+      "id": 2473
+    },
+    {
+      "text": " sends",
+      "id": 21308
+    }
+  ],
+  "digest": "263844f75b4e91bff3d2ff7e3ca69f0b5b0d414ce458328a8b93d22532e4df4f",
+  "candidates": [
+    {
+      "text": " data",
+      "id": 821,
+      "green": true
+    },
+    {
+      "text": " audio",
+      "id": 7699,
+      "green": false
+    },
+    {
+      "text": " packets",
+      "id": 27035,
+      "green": true
+    },
+    {
+      "text": " chunks",
+      "id": 26757,
+      "green": false
+    }
+  ],
+  "documents": [
+    {
+      "label": "A",
+      "marked": false
+    },
+    {
+      "label": "B",
+      "marked": true
+    }
+  ]
+}

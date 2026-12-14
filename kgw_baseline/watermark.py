@@ -7,10 +7,11 @@ both sides consistently.
 from __future__ import annotations
 
 import hashlib
-from typing import Sequence
+from typing import TYPE_CHECKING, Sequence
 
 import numpy as np
-import torch
+if TYPE_CHECKING:
+    import torch
 
 
 HASH_MODES = ("ordered", "min")
@@ -26,9 +27,9 @@ def context_seed(previous_tokens: Sequence[int], secret_key: str, hash_mode: str
     Uses SHA-256 (not Python's salted hash()) so the value is identical
     across processes, machines and runs.
 
-    "ordered" hashes the whole context in order (V0). "min" keeps the smallest
-    keyed hash of any single context token, so the seed ignores token order and
-    survives edits to the other tokens in the window.
+    "ordered" hashes the whole context in order (the default). "min" keeps the
+    smallest keyed hash of any single context token, so the seed ignores token
+    order and survives edits to the other tokens in the window.
     """
     if hash_mode not in HASH_MODES:
         raise ValueError(f"hash_mode must be one of {HASH_MODES}")
@@ -61,6 +62,8 @@ def get_green_mask(
     device: str | torch.device = "cpu",
 ) -> torch.Tensor:
     """Boolean tensor of shape [vocab_size]; True = green token."""
+    import torch
+
     mask = get_green_mask_np(vocab_size, seed, green_fraction)
     return torch.from_numpy(mask).to(device)
 
@@ -81,6 +84,8 @@ def apply_watermark(logits: torch.Tensor, green_mask: torch.Tensor, delta: float
 
     `logits` may be [vocab] or [batch, vocab]; `green_mask` and `delta` must broadcast.
     """
+    import torch
+
     if green_mask.dtype != torch.bool:
         raise TypeError("green_mask must be a boolean tensor")
     return logits + green_mask.to(logits.dtype) * delta
