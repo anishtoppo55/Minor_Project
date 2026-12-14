@@ -138,6 +138,26 @@ Every fact appears exactly once, but the order inside a paragraph may change.
 
 ---
 
+### 3.3 Hybrid: token mark plus sentence mark
+
+On the `hybrid` branch the app can write with two watermarks at once. The token mark is the red/green list of
+section 2.1: while the model writes, a logits processor adds delta (default 2.0) to the score of every "green" token,
+where the green list depends on the previous four tokens and a secret key. The sentence mark is SemStamp, unchanged:
+its rejection sampling picks, among candidates that already carry the token mark, the one whose region is valid.
+Generate and Add watermark have an **Also add token watermark** checkbox (on by default) and a delta input.
+
+- **Two sub-keys.** The user's key file is expanded into one key per mark (`derive_subkeys` in `src/semwm/keys.py`),
+  so existing key files keep working and one mark's key reveals nothing about the other's.
+- **Check page.** Three rows: token mark (calibrated whole-text test), sentence mark (SemStamp count), and the combined
+  verdict, p = 2 x the smaller p-value (Bonferroni over two tests). For PDFs the token mark also gets a page/window
+  search and the strongest region is highlighted, which finds a short marked passage inside a long document.
+- **Parth's examples.** The Check page has two buttons under "Examples from Parth's token watermark":
+  the Spotify A/B pair (`examples/spotify/`, document B marked and A unmarked) and his edit-and-bury pipeline
+  (`kgw_baseline/demo_pipeline.py`), which rewords and shortens the marked text and hides it in a 30 page PDF. Both
+  use his example key, not yours.
+- **Credit.** `kgw_baseline/` is a copy of Parth's token-level code (not a submodule); the seed function is the same as
+  his, and `tests/test_kgw_parth.py` checks that our seeds equal his.
+
 ## 4. Results so far
 
 ### 4.1 SemStamp reproduction (teammate's work, released data)
@@ -182,6 +202,36 @@ valid (p = 3.8 × 10⁻⁶), 3.6 candidates per sentence, no fallbacks. The wron
 without the watermark 1 of 9; neither was detected.
 
 ---
+### 4.5 Hybrid measurement (CPU, reduced scale)
+
+`results/hybrid/RESULTS.md` has the full tables. Qwen2.5-0.5B-Instruct on CPU, delta 2.0, gamma 0.5, alpha 0.01.
+Only **3 of the 11 documents** were run (the first 12 to 14 sentences of the rainwater demo, `how_it_works` and
+`literature_review`), each written three ways (sentence only, token only, both), so 9 generated documents. CPU
+generation took 30 to 100 s per sentence, so the rest were not run. Documents are short (roughly 250 to 350 tokens)
+and three documents make each rate move in steps of 33 points. Read the numbers as a first indication.
+
+| Attack | sentence only | token only | both |
+|---|---|---|---|
+| none | 3/3 | 3/3 | 3/3 |
+| PDF | 3/3 | 2/3 | 3/3 |
+| OCR | 2/3 | 1/3 | 1/3 |
+| reorder 100% | 0/3 | 3/3 | 3/3 |
+| delete 40% | 0/3 | 3/3 | 3/3 |
+| synonyms 30% | 0/3 | 1/3 | 2/3 |
+| Parth's reword and shorten | 3/3 | 3/3 | 3/3 |
+| buried in 30 pages | 0/3 | 2/3 | 1/3 |
+
+- The token mark survives reordering and deletion that break the sentence mark; the sentence mark helps most after
+  PDF export and light edits. OCR hurts both marks.
+- False positives: 0 of 3 unmarked originals in each mode; 1 of 30 wrong-key checks for the sentence test alone and
+  0 of 30 for the token and combined tests; 0 of 100 unmarked texts from Parth's baseline set for the token test.
+  These samples are too small to show a rate under a few percent.
+- Perplexity (scored by the same small model, so only comparable between modes): 41.3 sentence, 35.8 token,
+  35.7 both; the source text scored 63.1.
+- Candidates per sentence: 24.1 sentence, 1.6 token, 17.1 both. Seconds per sentence: 71.8, 35.4, 58.0.
+- In the buried PDF row the combined test needs a token region p of 0.005 or less, because the sentence test covers
+  all 30 pages and adds nothing; the token region test alone detected more files than the combined verdict.
+
 
 ## 5. Reading a result
 
@@ -218,7 +268,7 @@ Example: *"37 of 53 sentence transitions are valid (chance level 25 %). p-value 
 ## 7. Project map
 
 ```
-semstamp-app branch (repository root)
+hybrid branch (repository root)
 ├── PROJECT_OVERVIEW.md                               this file
 ├── README.md                                         setup, commands, detailed results
 ├── src/semwm/
@@ -247,7 +297,7 @@ printed link and log in as `semwm` with the printed password.
 **Locally:**
 
 ```bash
-git clone -b semstamp-app https://github.com/anishtoppo55/Minor_Project.git semstamp && cd semstamp
+git clone -b hybrid https://github.com/anishtoppo55/Minor_Project.git semstamp && cd semstamp
 python3 -m venv .venv
 .venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch==2.10.0   # CPU build
 .venv/bin/pip install -r requirements.txt

@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 REPO = "https://github.com/anishtoppo55/Minor_Project.git"
-BRANCH = "semstamp-app"
+BRANCH = "hybrid"
 WORK = Path("/tmp/semwm")
 POOLS = Path("/tmp/semwm_pools")
 OUT = Path("/kaggle/working")

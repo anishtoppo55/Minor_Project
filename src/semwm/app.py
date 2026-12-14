@@ -268,6 +268,63 @@ def checks_table(checks: dict) -> list[list]:
 
 
 
+# ---------------------------------------------------------------- Parth's examples
+# examples/spotify holds a pair written with Parth's token watermark: document-a.docx is
+# unmarked, document-b.docx is marked with his example key. His edit-and-bury pipeline
+# (kgw_baseline/demo_pipeline.py) edits a passage and hides it in a long PDF.
+SPOTIFY_DIR = Path(__file__).resolve().parents[2] / "examples" / "spotify"
+PARTH_EXAMPLE_KEY = "CHANGE_THIS_KEY"   # his config default; a public demo key, not a secret
+BURY_PAGES = 30
+
+
+def _token_report(text: str, token_key: str, alpha: float, scan: dict | None = None) -> dict:
+    """A verify_file-shaped report holding only the token mark, so marks_table() can show it."""
+    from .rewrite.token_check import token_detect
+
+    tok = token_detect(text, token_key, 2.5 if token_key == PARTH_EXAMPLE_KEY else 2.0, 0.5, 4, alpha)
+    p = float(tok["p_value"]) if tok.get("status") == "ok" else None
+    report = {"checks": {"token": tok, "as_saved": {"status": "not_applicable"}},
+              "marks": {"p_token": p, "p_sentence": None, "p_combined": p, "alpha": alpha,
+                        "detected": bool(p is not None and p <= alpha)}}
+    if scan is not None:
+        report["best_region"] = scan["best_region_summary"]
+    return report
+
+
+def spotify_example(alpha: float = 0.01) -> dict:
+    """Token check of Parth's Spotify A/B pair with his key. Returns {"A": report, "B": report}."""
+    from .rewrite.document_io import read_document
+
+    out = {}
+    for label in ("A", "B"):
+        doc = read_document(SPOTIFY_DIR / f"document-{label.lower()}.docx")
+        text = " ".join(b if isinstance(b, str) else getattr(b, "text", "") for b in doc.blocks)
+        out[label] = _token_report(text, PARTH_EXAMPLE_KEY, alpha)
+    return out
+
+
+def bury_example(workdir: Path, alpha: float = 0.01, seed: int = 7, pages: int = BURY_PAGES) -> tuple[Path, dict, dict]:
+    """Edit (reword, shorten) the marked Spotify document and bury it in a long PDF of other text.
+
+    Returns (pdf path, report with best_region, ground truth {target_page, ...}).
+    """
+    from .kgw.adapter import _ensure_parent_on_path
+    from .rewrite.document_io import read_document
+    from .rewrite.token_check import scan_pdf_regions
+
+    _ensure_parent_on_path()
+    from demo_pipeline import build_packet
+
+    doc = read_document(SPOTIFY_DIR / "document-b.docx")
+    text = " ".join(b if isinstance(b, str) else getattr(b, "text", "") for b in doc.blocks)
+    pdf, truth = build_packet(text, ["reword", "shorten"], seed, pages)
+    path = Path(tempfile.mkdtemp(dir=workdir)) / "edited_and_buried.pdf"
+    path.write_bytes(pdf)
+    scan = scan_pdf_regions(path, PARTH_EXAMPLE_KEY, 2.5, 0.5, 4, alpha)
+    report = _token_report(" ".join(p["text"] for p in scan["pages"]), PARTH_EXAMPLE_KEY, alpha, scan)
+    return path, report, truth
+
+
 # ---------------------------------------------------------------- look and feel
 NAVY, NAVY_CARD, ORANGE, INK_SOFT, PAPER = "#0d3447", "#174b60", "#ef5d23", "#6b7a85", "#f3f3f1"
 
@@ -527,6 +584,28 @@ def build_ui(engine: Engine, defaults: Settings):
         return (verdict_html(r["checks"]["as_saved"], Path(path).name), marks_table(r), best_region_html(r), info,
                 sentences_html(r.get("sentences", [])), str(out))
 
+    def do_spotify(alpha):
+        try:
+            reps = spotify_example(float(alpha))
+        except Exception as exc:
+            raise gr.Error(f"Spotify example failed: {exc}")
+        rows = []
+        for label, r in reps.items():
+            row = marks_table(r)[0]
+            rows.append([f"Document {label} ({'marked' if label == 'B' else 'unmarked'}): {row[0]}"] + row[1:])
+        return (str(SPOTIFY_DIR / "document-b.docx"), "", rows, "",
+                "Parth's example pair, token mark only, checked with his example key (delta 2.5). "
+                "Document A is the unmarked control.")
+
+    def do_bury(alpha):
+        try:
+            path, r, truth = bury_example(engine.workdir, float(alpha))
+        except Exception as exc:
+            raise gr.Error(f"Edit-and-bury example failed: {exc}")
+        return (str(path), "", marks_table(r), best_region_html(r),
+                f"Parth's pipeline reworded and shortened the marked Spotify text, then hid it on page "
+                f"{truth['target_page']} of a {truth['page_count']} page PDF. The best region should land there.")
+
     from .keys import generate_key, key_file_name, key_file_text, key_id, parse_key_text
 
     def key_status(key):
@@ -689,6 +768,10 @@ def build_ui(engine: Engine, defaults: Settings):
                             ck_alpha = gr.Dropdown([0.05, 0.01, 0.001, 0.0001], value=defaults.alpha,
                                                    label="Significance level alpha")
                         ck_btn = gr.Button("Check document", variant="primary")
+                        with gr.Accordion("Examples from Parth's token watermark", open=False):
+                            gr.Markdown("Both examples use his example key, so they ignore your key.")
+                            ex_spotify = gr.Button("Spotify A/B pair (marked and unmarked)")
+                            ex_bury = gr.Button("Edit and bury in a 30 page PDF")
                     with gr.Column(scale=2):
                         ck_verdict = gr.HTML()
                         ck_marks = gr.Dataframe(headers=["Mark", "Evidence", "p-value", "Detected"],
@@ -701,6 +784,9 @@ def build_ui(engine: Engine, defaults: Settings):
                 ck_btn.click(do_check, [ck_file, ck_bits, ck_lmbd, ck_alpha, session_key],
                          [ck_verdict, ck_marks, ck_region, ck_info, ck_sents, ck_json],
                              concurrency_limit=4)
+                ex_outputs = [ck_file, ck_verdict, ck_marks, ck_region, ck_info]
+                ex_spotify.click(do_spotify, [ck_alpha], ex_outputs, concurrency_limit=1)
+                ex_bury.click(do_bury, [ck_alpha], ex_outputs, concurrency_limit=1)
             with gr.Tab("Key", id="key"):
                 gr.HTML(page_head("Your watermark key", "The key decides which sentences count as valid. Use the "
                                   "same key to generate, watermark and check."), min_height=0)

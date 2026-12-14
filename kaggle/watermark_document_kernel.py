@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 REPO = "https://github.com/anishtoppo55/Minor_Project.git"
-BRANCH = "semstamp-app"
+BRANCH = "hybrid"
 WORK = Path("/tmp/semwm")
 OUT = Path("/kaggle/working/out")
 DEFAULTS = {"model": "Qwen/Qwen2.5-3B-Instruct", "n_bits": 3, "lmbd": 0.25, "margin": 0.02, "max_trials": 100, "candidates": 16,

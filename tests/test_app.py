@@ -129,3 +129,19 @@ def test_marks_table_has_three_rows_and_region_callout():
     out = best_region_html(r)
     assert "page 3" in out and "&lt;b&gt;" in out and best_region_html({}) == ""
     assert marks_table({"marks": {}, "checks": {}})[0][2] == "n/a"
+
+
+def test_spotify_example_marks_b_not_a():
+    from semwm.app import PARTH_EXAMPLE_KEY, spotify_example
+
+    r = spotify_example()
+    assert PARTH_EXAMPLE_KEY
+    assert r["B"]["marks"]["detected"] and not r["A"]["marks"]["detected"]
+
+
+def test_bury_example_finds_target_page(tmp_path):
+    from semwm.app import bury_example
+
+    path, report, truth = bury_example(tmp_path, pages=12)
+    assert path.exists() and truth["page_count"] == 12
+    assert report["best_region"]["page"] == truth["target_page"]

@@ -41,7 +41,7 @@ data/, results/  generated corpora, tables, figures
 ## Setup
 
 ```bash
-git clone -b semstamp-app https://github.com/anishtoppo55/Minor_Project.git semstamp && cd semstamp
+git clone -b hybrid https://github.com/anishtoppo55/Minor_Project.git semstamp && cd semstamp
 python3 -m venv .venv
 .venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch==2.10.0   # CPU build; skip on a GPU machine
 .venv/bin/pip install -r requirements.txt
@@ -69,7 +69,7 @@ on different machines.
 ### On a Kaggle GPU
 
 Upload `kaggle/semwm_kaggle.ipynb` to Kaggle (*File -> Import Notebook*), turn on a GPU and Internet,
-and use *Save Version -> Save & Run All*. It clones the `semstamp-app` branch, installs the libraries,
+and use *Save Version -> Save & Run All*. It clones the `hybrid` branch, installs the libraries,
 downloads the models, runs `generate`, the attacks and paraphrase, and a first `detect` and `report`,
 then writes `semwm_outputs.zip`. Unzip that in the repository root and continue locally:
 
@@ -108,7 +108,7 @@ keep the notebook open; *Save Version* would stop it when the last cell finishes
 type → T4 GPU*, add `SEMWM_KEY` in the 🔑 Secrets panel with *Notebook access* on, and *Run all*. The last cell
 prints the link and login, as on Kaggle.
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/anishtoppo55/Minor_Project/blob/semstamp-app/colab/semwm_app_colab.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/anishtoppo55/Minor_Project/blob/hybrid/colab/semwm_app_colab.ipynb)
 
 **Locally:** checking is fast on CPU; watermarking works but takes about a minute per sentence with the 0.5B model.
 
@@ -122,6 +122,26 @@ bottle") in 316 s with 3.6 candidates per sentence and no fallbacks; 9 of 9 tran
 2/9 and the unwatermarked version of the same prompt 1/9, both not detected. **Add watermark** on an 8-sentence Markdown file: watermark added in 380 s (6 of 7 transitions valid,
 p = 0.0013; original 1/7 and wrong key 0/7 not detected), and the downloaded PDF was detected on the Check tab
 with the same counts.
+
+### Hybrid: token mark plus sentence mark
+
+On the `hybrid` branch Generate and Add watermark can also write the token (red/green list) watermark while the model
+generates, so SemStamp's sentence selection runs on candidates that already carry the token mark. The checkbox
+**Also add token watermark** is on by default; the strength delta defaults to 2.0 (`Settings.token_delta`, range
+0.5 to 5). Two sub-keys are derived from your key file (`semwm.keys.derive_subkeys`), so existing key files keep
+working. The Check page shows token, sentence and combined rows (combined p = 2 x the smaller p, Bonferroni), and
+for PDFs a "best region" box from Parth's page/window search. Under "Examples from Parth's token watermark" two
+buttons run the Spotify A/B pair (`examples/spotify/`) and his edit-and-bury pipeline (a reworded, shortened passage
+hidden in a 30 page PDF); both use his example key. `kgw_baseline/` is a copy of Parth's token code, and
+`tests/test_kgw_parth.py` checks that our seeds equal his.
+
+Measured on CPU at reduced scale (details and caveats in `results/hybrid/RESULTS.md`): 3 of the 11 documents, first
+12 to 14 sentences each, written sentence only, token only and both. Without attack all three modes detected 3/3.
+After reordering 100% of sentences or deleting 40%, the sentence mark detected 0/3 while token only and both kept 3/3.
+PDF export: 3/3, 2/3, 3/3. OCR: 2/3, 1/3, 1/3. Buried in 30 pages: 0/3, 2/3, 1/3. False positives: 0 of 3 originals per
+mode, 1 of 30 wrong-key checks for the sentence test alone and 0 of 30 for the others. Mean perplexity 41.3 (sentence),
+35.8 (token), 35.7 (both); candidates per sentence 24.1, 1.6, 17.1. With 3 documents a rate moves in steps of 33
+points, and the documents are short, so treat these as a first indication.
 
 ## Watermark your own documents
 

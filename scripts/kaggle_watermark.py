@@ -88,7 +88,7 @@ def build_dirs(files: list[Path], settings: dict, user: str, root: Path, job: st
 
 
 REPO_URL = "https://github.com/anishtoppo55/Minor_Project.git"
-BRANCH = "semstamp-app"
+BRANCH = "hybrid"
 
 
 def local_commit() -> str:

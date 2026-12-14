@@ -189,11 +189,13 @@ def build() -> str:
              text(40, 70, "How SemStamp hides a watermark in meaning", size=38, weight="bold"),
              text(40, 106, "A secret key decides which kinds of sentences may follow each other. The model writes only "
                            "sentences that follow this rule,", size=18, fill=SOFT),
-             text(40, 130, "and a checker with the key counts how often the rule holds.", size=18, fill=SOFT),
+             text(40, 130, "and a checker with the key counts how often the rule holds. An optional token mark (green-list bias, "
+                           "delta 2.0) is added while writing.", size=18, fill=SOFT),
+             
              panel1(40), panel2(430), panel3(820), panel4(1210)]
     for x in (390, 780, 1170):
         parts.append(arrow(x + 4, 430, x + 32, 430, color=BLUE, sw=4))
-    parts += [footer(), text(W - 40, 878, "Numbers from the demo run: 54-sentence document, 4 LSH bits, λ = 0.25, margin 0",
+    parts += [footer(), text(W - 40, 878, "Sentence-mark numbers from the demo run: 54 sentences, 4 LSH bits, λ = 0.25. Token and sentence p-values are combined as 2 × the smaller",
                              size=13, fill=SOFT, anchor="end"), "</svg>"]
     return "".join(parts)
 

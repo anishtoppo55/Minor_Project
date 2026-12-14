@@ -47,7 +47,7 @@ def test_kernel_script_compiles_and_defaults_match_cli():
     ns = {}
     exec(src.split("def sh(")[0], ns)
     assert ns["DEFAULTS"]["margin"] == 0.02 and ns["DEFAULTS"]["max_trials"] == 100
-    assert ns["BRANCH"] == "semstamp-app"
+    assert ns["BRANCH"] == "hybrid"
 
 
 def test_pools_job_uses_its_own_dataset_and_kernel(tmp_path):
@@ -62,7 +62,7 @@ def test_pools_job_uses_its_own_dataset_and_kernel(tmp_path):
 def test_pools_kernel_compiles_and_needs_no_key():
     src = kw.JOBS["pools"][0].read_text()
     compile(src, "pools kernel", "exec")
-    assert "SEMWM_KEY" not in src and "semstamp-app" in src
+    assert "SEMWM_KEY" not in src and "hybrid" in src
 
 
 def test_ensure_pushed_blocks_unpushed_commits(monkeypatch):
