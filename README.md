@@ -31,7 +31,7 @@ scripts/         setup_assets.py (models, NLTK data, official clone), kaggle_wat
                  make_pilot_docs.py, probe_paraphrase_regions.py
 colab/          semwm_app_colab.ipynb (web app on a Colab GPU)
 kaggle/          semwm_kaggle.ipynb (experiment run), watermark_document_kernel.py (document watermarking job),
-                 semwm_app_kaggle.ipynb (web app on a Kaggle GPU), stage_a_pools_kernel.py (sweep Stage A)
+                 semwm_app_kaggle.ipynb (web app on a Kaggle GPU), semwm_eval_kaggle.ipynb (repeated hybrid evaluation; Colab twin in colab/), stage_a_pools_kernel.py (sweep Stage A)
 examples/        sample and pilot input documents
 official/        clone of abehou/SemStamp (reference only, git-ignored)
 models/          downloaded models (git-ignored)
@@ -152,6 +152,43 @@ The first four tokens of each sentence are hashed against the prompt tail while 
 sentence when detecting, so about 4 of 20 to 30 tokens per sentence carry a bias the detector does not see. Measured
 token p-values stay at 1e-5 to 1e-15 on about 300 tokens, so this dilutes the signal and does not break it. The long
 generation measurement was not rerun after the processor was reused across `generate()` calls.
+
+### Repeated GPU evaluation (valid metrics)
+
+The CPU numbers above come from 3 documents and one key, which is too little to quote. `scripts/run_hybrid_eval.py`
+now repeats the whole measurement and reports uncertainty. Two notebooks run it end to end on a GPU:
+[`kaggle/semwm_eval_kaggle.ipynb`](kaggle/semwm_eval_kaggle.ipynb) (T4 x2, two worker processes, 5 repetitions by default)
+and [`colab/semwm_eval_colab.ipynb`](colab/semwm_eval_colab.ipynb) (one T4, 3 repetitions, progress kept on Google Drive).
+Import one, turn on a GPU and Internet, and *Run All* (Kaggle: *Save Version -> Save & Run All*). Set `SMOKE = True` in the
+settings cell first to check the pipeline on 2 documents (about 20 to 40 minutes). The full run is expected to take about
+3 to 5 hours on Kaggle and 4 to 6 hours on Colab with Qwen2.5-3B; these are estimates, not measured yet. If the session stops,
+rerun the notebook (Colab with Drive) or set `RESUME_FROM` to the saved `semwm_eval_full.zip` (Kaggle). Finished outputs are skipped.
+The notebooks write `semwm_eval_results.zip` (report files and caches) and `semwm_eval_full.zip` (also the generated documents and logs).
+
+Each repetition `r` uses a fresh key (`hybrid-eval-secret-key-001-repNN`), generator seed `r`, different attack seeds and a
+different burying position; repetition 0 is the original single run. The same thing from a shell, for example on two GPUs:
+
+```bash
+for i in 0 1; do CUDA_VISIBLE_DEVICES=$i .venv/bin/python scripts/run_hybrid_eval.py generate --device cuda \
+    --model Qwen2.5-3B-Instruct --reps 5 --shard $i/2 --max-sentences 40 & done; wait
+# the same loop with `evaluate`, then:
+.venv/bin/python scripts/run_hybrid_eval.py report
+```
+
+Reading `RESULTS.md` (also `metrics.json`, `detection_table.csv`):
+
+- **Detection tables.** `rate (hits/n) [low, high]` at alpha 0.01. The interval resamples whole documents, because rows from
+  one document are correlated; `detection_table.csv` also has the Wilson interval, which treats rows as independent and is
+  narrower. With 11 documents the document-level intervals stay wide, and adding documents narrows them more than adding repetitions.
+- **False positives.** The same rate on negatives (original text, 10 wrong keys per output, Parth's unmarked texts). If it is
+  clearly above 1%, the p-values are optimistic for that test and the nominal alpha should not be trusted.
+- **Calibrated detection.** The threshold is set from the negatives' own scores (-log10 p), so the FPR is fixed by construction.
+  Reports ROC-AUC and TPR at 5% and 1% FPR. A target FPR below 1/negatives (marked `*`) cannot be resolved on that sample.
+- **Quality and cost.** Perplexity of the output against the source, candidates per sentence, fallback rate, seconds per sentence.
+
+Limits: repetitions change the key and seeds but reuse the same 11 source documents; negatives from wrong keys on one output
+are correlated with each other; the calibrated rows use the same negatives to set and to check the threshold, so they are
+optimistic for the FPR they report. Statistics code is in `src/semwm/evaluation/multirun.py` (tests in `tests/test_multirun.py`).
 
 ## Watermark your own documents
 
