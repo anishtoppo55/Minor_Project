@@ -25,6 +25,7 @@ from ..core import generate_document
 from .chain import chain_sentences, scorable_sentences
 from .document_io import Block, read_document, write_docx, write_pdf, write_txt
 from .grounded import RewritePlan, make_plan, numbers
+from ..keys import mode_keys
 from .verify import detect_sentence_list, key_id, make_partition, sha256_file, verdict
 
 
@@ -40,6 +41,25 @@ class RewriteConfig:
     fidelity_warn: float = 0.75      # flag rewritten paragraphs below this similarity
     alpha: float = 0.01
     write_pdf: bool = True
+    # Token mark (KGW green list applied while the model writes). "sentence" keeps the old behavior.
+    mode: str = "sentence"           # "sentence" | "token" | "both"
+    token_delta: float = 2.0
+    token_gamma: float = 0.5
+    token_context_width: int = 4
+
+    def keys(self, secret_key: str) -> tuple[str, str | None]:
+        """(sentence key, token key or None) for this mode; see `semwm.keys.derive_subkeys`."""
+        return mode_keys(secret_key, self.mode)
+
+    def token_cfg(self, secret_key: str):
+        """kgw_baseline WatermarkConfig for the token mark, or None when the mode has none."""
+        token_key = self.keys(secret_key)[1]
+        if token_key is None or self.token_delta == 0:
+            return None
+        from ..kgw.adapter import make_kgw_config
+
+        return make_kgw_config(secret_key=token_key, delta=self.token_delta, gamma=self.token_gamma,
+                               context_width=self.token_context_width)
 
     def semstamp(self, secret_key: str) -> SemStampConfig:
         return SemStampConfig(n_bits=self.n_bits, lmbd=self.lmbd, margin=self.margin, secret_key=secret_key,
@@ -69,7 +89,8 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
                    on_sentence: Callable[[int, int], None] | None = None) -> dict:
     """Rewrite `in_path` with a SemStamp watermark and write outputs plus `<stem>.report.json`.
 
-    `make_generator(plan)` returns a candidate generator (GroundedGenerator in practice).
+    `make_generator(plan)` returns a candidate generator (GroundedGenerator in practice). When the
+    config has a token mark it is called as `make_generator(plan, token_cfg=<WatermarkConfig>)`.
     `paraphraser` (LLMParaphraser, optional) adds LLM-paraphrase robustness checks.
     `on_sentence(done, total)` is called after every accepted sentence (for progress bars).
     """
@@ -82,7 +103,9 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
     if not prose:
         raise ValueError(f"{in_path.name}: no prose paragraphs with complete sentences to watermark")
     plan = make_plan([b.text for b in prose], cfg.max_sentences_per_block)
-    partition = make_partition(encoder, secret_key, cfg.semstamp(secret_key))
+    sentence_key = cfg.keys(secret_key)[0]      # raw key in "sentence" mode, derived sub-key otherwise
+    token_cfg = cfg.token_cfg(secret_key)
+    partition = make_partition(encoder, sentence_key, cfg.semstamp(sentence_key))
     log(f"{in_path.name}: {len(prose)} paragraphs, {plan.total} sentences to write")
 
     source_sentences = [s for fs in plan.facts for s in fs]
@@ -100,12 +123,12 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
             log(f"  sentence {index + 1}/{plan.total}: {res.total_attempts} candidates so far, "
                 f"fallbacks {res.fallback_count}, {time.time() - t0:.0f}s")
 
-    generator = make_generator(plan)
+    generator = make_generator(plan, token_cfg=token_cfg) if token_cfg is not None else make_generator(plan)
     fallback_text = getattr(generator, "fallback_text", default_fallback)
     result = generate_document(generator, encoder, partition, plan.total, max_trials=cfg.max_trials,
                                fallback="accept", candidates_per_call=cfg.candidates_per_call,
                                max_empty_calls=max(3, cfg.max_trials // cfg.candidates_per_call + 1),
-                               fallback_text=fallback_text, progress=progress)
+                               fallback_text=fallback_text, progress=progress, mode=cfg.mode)
     new_blocks = assemble(source.blocks, plan, result.sentences)
 
     stem = in_path.stem + ".watermarked"
@@ -124,7 +147,7 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
         "as_saved": detect_sentence_list(saved_chain, encoder, partition, cfg.alpha),
         "source_document": detect_sentence_list(source_sentences, encoder, partition, cfg.alpha),
         "wrong_key": detect_sentence_list(saved_chain, encoder,
-                                          make_partition(encoder, secret_key + "|wrong", cfg.semstamp("x")), cfg.alpha),
+                                          make_partition(encoder, sentence_key + "|wrong", cfg.semstamp("x")), cfg.alpha),
     }
     if "pdf" in outputs:
         checks["pdf_text"] = detect_sentence_list(chain_sentences(read_document(outputs["pdf"]).blocks),

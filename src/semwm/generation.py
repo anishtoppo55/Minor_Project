@@ -13,7 +13,7 @@ from typing import Sequence
 import re
 
 import torch
-from transformers import StoppingCriteria, StoppingCriteriaList
+from transformers import LogitsProcessorList, StoppingCriteria, StoppingCriteriaList
 
 from .common.text import split_sentences
 
@@ -64,13 +64,15 @@ def load_lm(path: str, device: str | None = None, threads: int | None = 4):
 class LMSentenceGenerator:
     def __init__(self, model, tokenizer, prompt: str, max_new_tokens: int = 64, temperature: float = 0.8,
                  top_p: float = 0.95, seed: int | None = None, system: str | None = None,
-                 min_new_tokens: int = 8, repetition_penalty: float = 1.0):
+                 min_new_tokens: int = 8, repetition_penalty: float = 1.0, token_cfg=None):
         self.model, self.tokenizer, self.prompt = model, tokenizer, prompt
         self.max_new_tokens, self.temperature, self.top_p = max_new_tokens, temperature, top_p
         self.device = next(model.parameters()).device
         self.system = system
         self.min_new_tokens = min_new_tokens
         self.repetition_penalty = repetition_penalty
+        # Optional kgw_baseline WatermarkConfig: candidates then carry the token green-list mark.
+        self.token_cfg = token_cfg
         if seed is not None:
             torch.manual_seed(seed)
 
@@ -81,7 +83,15 @@ class LMSentenceGenerator:
             text = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         else:
             text = self.prompt + "\n"
-        return text + " ".join(context) + (" " if context else "")
+        # With the token mark the text is left without a trailing space: the first new token then
+        # carries its own leading space, so its 4-token context matches whole-document detection.
+        return text + " ".join(context) + (" " if context and self.token_cfg is None else "")
+
+    def _processors(self):
+        from .kgw.processor import GreenListProcessor
+
+        return LogitsProcessorList([GreenListProcessor(self.token_cfg, self.temperature)]) \
+            if self.token_cfg is not None else None
 
     @torch.inference_mode()
     def candidates(self, context: Sequence[str], n: int) -> list[str]:
@@ -89,6 +99,7 @@ class LMSentenceGenerator:
         out = self.model.generate(**enc, do_sample=True, temperature=self.temperature, top_p=self.top_p,
                                   max_new_tokens=self.max_new_tokens, min_new_tokens=self.min_new_tokens,
                                   num_return_sequences=n, repetition_penalty=self.repetition_penalty,
+                                  logits_processor=self._processors(),
                                   pad_token_id=self.tokenizer.pad_token_id,
                                   stopping_criteria=StoppingCriteriaList(
                                       [SentenceEnd(self.tokenizer, enc["input_ids"].shape[1])]))

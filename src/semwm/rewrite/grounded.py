@@ -123,8 +123,9 @@ FACT_INSTRUCTION = ("Here is a paragraph:\n\n{paragraph}\n\n"
 class FactRewriter:
     """Samples rewrites of one fact. Shared by offline pool collection and online generation."""
 
-    def __init__(self, model, tokenizer, top_p: float = 0.95, repetition_penalty: float = 1.05, batch: int = 64):
+    def __init__(self, model, tokenizer, top_p: float = 0.95, repetition_penalty: float = 1.05, batch: int = 64, token_cfg=None):
         self.model, self.tokenizer = model, tokenizer
+        self.token_cfg = token_cfg  # kgw_baseline WatermarkConfig or None
         self.top_p, self.repetition_penalty, self.batch = top_p, repetition_penalty, batch
         self.device = next(model.parameters()).device
 
@@ -138,10 +139,12 @@ class FactRewriter:
     @torch.inference_mode()
     def sample(self, paragraph: str, fact: str, n: int, temperature: float) -> list[str]:
         """n raw continuations (whitespace-normalised), generated in batches of `batch`."""
-        from transformers import StoppingCriteriaList
+        from transformers import LogitsProcessorList, StoppingCriteriaList
 
         from ..generation import SentenceEnd
+        from ..kgw.processor import GreenListProcessor
 
+        procs = LogitsProcessorList([GreenListProcessor(self.token_cfg, temperature)]) if self.token_cfg is not None else None
         enc = self.tokenizer(self.prompt(paragraph, fact), return_tensors="pt", add_special_tokens=False).to(self.device)
         plen = enc["input_ids"].shape[1]
         out: list[str] = []
@@ -151,6 +154,7 @@ class FactRewriter:
                 **enc, do_sample=True, temperature=temperature, top_p=self.top_p,
                 max_new_tokens=self.max_new_tokens(fact), min_new_tokens=4, num_return_sequences=m,
                 repetition_penalty=self.repetition_penalty, pad_token_id=self.tokenizer.pad_token_id,
+                logits_processor=procs,
                 stopping_criteria=StoppingCriteriaList([SentenceEnd(self.tokenizer, plen)]))
             out += [" ".join(t.split()) for t in self.tokenizer.batch_decode(gen[:, plen:], skip_special_tokens=True)]
         return out
@@ -168,9 +172,9 @@ class GroundedGenerator:
 
     def __init__(self, model, tokenizer, plan: RewritePlan, eval_encoder=None, min_similarity: float = 0.6,
                  temperature: float = 0.9, top_p: float = 0.95, repetition_penalty: float = 1.05,
-                 seed: int | None = None, rewriter: FactRewriter | None = None):
+                 seed: int | None = None, rewriter: FactRewriter | None = None, token_cfg=None):
         self.plan = plan
-        self.rewriter = rewriter or FactRewriter(model, tokenizer, top_p, repetition_penalty)
+        self.rewriter = rewriter or FactRewriter(model, tokenizer, top_p, repetition_penalty, token_cfg=token_cfg)
         self.eval_encoder, self.min_similarity, self.temperature = eval_encoder, min_similarity, temperature
         self.reasons: Counter[str] = Counter()
         self._fact_of: dict[str, tuple[int, int]] = {}     # written sentence -> (block, fact)

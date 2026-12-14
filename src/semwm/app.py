@@ -107,9 +107,10 @@ class Engine:
             cfg = RewriteConfig(n_bits=s.n_bits, lmbd=s.lmbd, margin=s.margin, max_trials=s.max_trials,
                                 candidates_per_call=s.candidates, min_similarity=s.min_similarity, alpha=s.alpha)
 
-            def make_generator(plan):
+            def make_generator(plan, token_cfg=None):
                 return GroundedGenerator(model, tok, plan, eval_encoder=self.eval_encoder,
-                                         min_similarity=s.min_similarity, temperature=s.temperature)
+                                         min_similarity=s.min_similarity, temperature=s.temperature,
+                                         token_cfg=token_cfg)
 
             return watermark_file(local, job / "out", secret_key, make_generator=make_generator,
                                   encoder=self.encoder, eval_encoder=self.eval_encoder, cfg=cfg,
@@ -135,9 +136,10 @@ class Engine:
                                 candidates_per_call=s.candidates, alpha=s.alpha)
             stem = re.sub(r"[^a-z0-9]+", "_", (title or prompt).lower()).strip("_")[:40] or "generated"
 
-            def make_generator(seed):
+            def make_generator(seed, token_cfg=None):
                 return LMSentenceGenerator(model, tok, prompt.strip() + STYLE, max_new_tokens=72,
-                                           temperature=s.temperature, seed=seed, repetition_penalty=1.05)
+                                           temperature=s.temperature, seed=seed, repetition_penalty=1.05,
+                                           token_cfg=token_cfg)
 
             return compose_document(prompt, job, secret_key, make_generator=make_generator, encoder=self.encoder,
                                     cfg=cfg, n_sentences=n_sentences, title=title, compare=compare,

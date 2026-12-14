@@ -52,9 +52,9 @@ def cmd_watermark(args) -> None:
     paraphraser = LLMParaphraser(model, tok, seed=3) if args.paraphrase_check else None
     print(f"generator {Path(model_path).name} on {next(model.parameters()).device}", flush=True)
 
-    def make_generator(plan):
+    def make_generator(plan, token_cfg=None):
         return GroundedGenerator(model, tok, plan, eval_encoder=eval_encoder, min_similarity=args.min_similarity,
-                                 temperature=args.temperature, seed=args.seed)
+                                 temperature=args.temperature, seed=args.seed, token_cfg=token_cfg)
 
     inputs = [Path(p) for p in args.inputs]
     summary = []

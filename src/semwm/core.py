@@ -149,7 +149,8 @@ def generate_document(generator: CandidateGenerator, encoder, partition: Partiti
                       max_trials: int = 100, fallback: str = "accept", candidates_per_call: int = 4,
                       max_empty_calls: int = 3,
                       fallback_text: Callable[[int, list[str]], str] | None = None,
-                      progress: Callable[[int, "GenerationResult"], None] | None = None) -> GenerationResult:
+                      progress: Callable[[int, "GenerationResult"], None] | None = None,
+                      mode: str = "sentence") -> GenerationResult:
     """Generate `n_sentences` sentences; `partition=None` gives an unwatermarked control.
 
     Every candidate is recorded. After `max_trials` failures for one sentence the
@@ -160,7 +161,15 @@ def generate_document(generator: CandidateGenerator, encoder, partition: Partiti
     usable candidate exists at all (document rewriting passes the source sentence),
     so the document is completed instead of stopped. Those sentences are flagged too.
     `progress(index, result)` is called after each accepted sentence.
+
+    `mode` is "sentence" (default), "token" or "both". The token mark is carried by the candidates
+    themselves (the generator was built with a token config), so "sentence" and "both" run the same
+    SemStamp selection. "token" skips selection: the first usable candidate is accepted.
     """
+    if mode not in ("sentence", "token", "both"):
+        raise ValueError("mode must be 'sentence', 'token' or 'both'")
+    if mode == "token":
+        partition = None
     if fallback not in ("accept", "stop"):
         raise ValueError("fallback must be 'accept' or 'stop'")
     t0 = time.time()

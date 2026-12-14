@@ -13,6 +13,7 @@ The same file works with `python -m semwm.rewrite ... --key-file semwm-key-d7beb
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 
 MIN_KEY_LENGTH = 12
@@ -57,3 +58,32 @@ def parse_key_text(text: str) -> str:
         if line and not line.startswith("#"):
             return validate_key(line)
     raise ValueError("No key found in this file.")
+
+
+def derive_subkeys(key: str) -> tuple[str, str]:
+    """(sentence_key, token_key): two independent keys derived from one user key.
+
+    Each is HMAC-SHA256(key, "semwm-sub|<purpose>") as 64 hex characters, so knowing one
+    reveals nothing about the other or about the user's key. The key file format and
+    `key_id` are unchanged, so existing key files keep working.
+
+    Which key the sentence mark uses depends on the mode: SemStamp-only runs keep using the
+    raw user key, so documents written before the token mark existed still verify. Only the
+    token mark and the sentence mark of a "both" document use the derived keys.
+    """
+    key = validate_key(key)
+    return tuple(hmac.new(key.encode(), f"semwm-sub|{purpose}".encode(), hashlib.sha256).hexdigest()
+                 for purpose in ("sentence", "token"))  # type: ignore[return-value]
+
+
+MODES = ("sentence", "token", "both")
+
+
+def mode_keys(key: str, mode: str) -> tuple[str, str | None]:
+    """(sentence_key, token_key) for a mode. token_key is None when the mode has no token mark."""
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}")
+    if mode == "sentence":
+        return key, None
+    sentence_key, token_key = derive_subkeys(key)
+    return sentence_key, token_key
