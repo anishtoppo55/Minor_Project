@@ -1,0 +1,1460 @@
+{
+ "rainwater_harvesting/sentence": {
+  "doc": "rainwater_harvesting",
+  "mode": "sentence",
+  "sentences": 12,
+  "seconds": 465.59676909446716,
+  "attacks": {
+   "none": {
+    "p_token": 1.0,
+    "p_sentence": 2.384185791015625e-07,
+    "p_combined": 2.384185791015625e-07,
+    "p_combined_both_marks": 4.76837158203125e-07
+   },
+   "pdf": {
+    "p_token": 1.0,
+    "p_sentence": 2.384185791015625e-07,
+    "p_combined": 2.384185791015625e-07,
+    "p_combined_both_marks": 4.76837158203125e-07
+   },
+   "ocr": {
+    "p_token": 1.0,
+    "p_sentence": 2.956390380859375e-05,
+    "p_combined": 2.956390380859375e-05,
+    "p_combined_both_marks": 5.91278076171875e-05
+   },
+   "reorder_30": {
+    "p_token": 0.5893948519570152,
+    "p_sentence": 0.0011882781982421875,
+    "p_combined": 0.0011882781982421875,
+    "p_combined_both_marks": 0.002376556396484375
+   },
+   "reorder_100": {
+    "p_token": 0.6798834385020402,
+    "p_sentence": 0.03432750701904297,
+    "p_combined": 0.03432750701904297,
+    "p_combined_both_marks": 0.06865501403808594
+   },
+   "delete_20": {
+    "p_token": 1.0,
+    "p_sentence": 0.0001068115234375,
+    "p_combined": 0.0001068115234375,
+    "p_combined_both_marks": 0.000213623046875
+   },
+   "delete_40": {
+    "p_token": 0.8272037170695572,
+    "p_sentence": 0.16943359375,
+    "p_combined": 0.16943359375,
+    "p_combined_both_marks": 0.3388671875
+   },
+   "synonym_10": {
+    "p_token": 1.0,
+    "p_sentence": 0.007561206817626953,
+    "p_combined": 0.007561206817626953,
+    "p_combined_both_marks": 0.015122413635253906
+   },
+   "synonym_30": {
+    "p_token": 0.8966400148666724,
+    "p_sentence": 0.11462640762329102,
+    "p_combined": 0.11462640762329102,
+    "p_combined_both_marks": 0.22925281524658203
+   },
+   "edit_reword": {
+    "p_token": 1.0,
+    "p_sentence": 2.384185791015625e-07,
+    "p_combined": 2.384185791015625e-07,
+    "p_combined_both_marks": 4.76837158203125e-07
+   },
+   "edit_shorten": {
+    "p_token": 1.0,
+    "p_sentence": 2.956390380859375e-05,
+    "p_combined": 2.956390380859375e-05,
+    "p_combined_both_marks": 5.91278076171875e-05
+   },
+   "edit_reorder": {
+    "p_token": 0.9748975269555435,
+    "p_sentence": 0.0011882781982421875,
+    "p_combined": 0.0011882781982421875,
+    "p_combined_both_marks": 0.002376556396484375
+   },
+   "bury_30_pages": {
+    "p_token": 1.0,
+    "p_sentence": 0.7278494782565563,
+    "p_combined": 0.7278494782565563,
+    "p_combined_both_marks": 1.0,
+    "p_token_whole_pdf": 0.49313597437755996,
+    "region_page": 19,
+    "target_pages": [
+     11,
+     12
+    ]
+   }
+  },
+  "original": {
+   "p_token": 0.5852327147228833,
+   "p_sentence": 1.0,
+   "p_combined": 1.0,
+   "p_combined_both_marks": 1.0
+  },
+  "wrong_key": [
+   {
+    "p_token": 0.1202453651622595,
+    "p_sentence": 0.8029026985168457,
+    "p_combined": 0.8029026985168457,
+    "p_combined_both_marks": 0.240490730324519
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.8029026985168457,
+    "p_combined": 0.8029026985168457,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.03432750701904297,
+    "p_combined": 0.03432750701904297,
+    "p_combined_both_marks": 0.06865501403808594
+   },
+   {
+    "p_token": 0.9744864876385179,
+    "p_sentence": 0.9577648639678955,
+    "p_combined": 0.9577648639678955,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.29546500896000816,
+    "p_sentence": 0.03432750701904297,
+    "p_combined": 0.03432750701904297,
+    "p_combined_both_marks": 0.06865501403808594
+   },
+   {
+    "p_token": 0.7275518328947761,
+    "p_sentence": 0.03432750701904297,
+    "p_combined": 0.03432750701904297,
+    "p_combined_both_marks": 0.06865501403808594
+   },
+   {
+    "p_token": 0.5471377127475121,
+    "p_sentence": 0.8029026985168457,
+    "p_combined": 0.8029026985168457,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.10562741940170506,
+    "p_sentence": 0.5447990894317627,
+    "p_combined": 0.5447990894317627,
+    "p_combined_both_marks": 0.21125483880341012
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.9577648639678955,
+    "p_combined": 0.9577648639678955,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.9744864876385179,
+    "p_sentence": 0.9577648639678955,
+    "p_combined": 0.9577648639678955,
+    "p_combined_both_marks": 1.0
+   }
+  ],
+  "perplexity": 14.43900291211753,
+  "perplexity_source": 16.193783557748095
+ },
+ "rainwater_harvesting/token": {
+  "doc": "rainwater_harvesting",
+  "mode": "token",
+  "sentences": 12,
+  "seconds": 407.02268171310425,
+  "attacks": {
+   "none": {
+    "p_token": 9.509813930976734e-06,
+    "p_sentence": 1.0,
+    "p_combined": 9.509813930976734e-06,
+    "p_combined_both_marks": 1.9019627861953467e-05
+   },
+   "pdf": {
+    "p_token": 0.03676447178638931,
+    "p_sentence": 1.0,
+    "p_combined": 0.03676447178638931,
+    "p_combined_both_marks": 0.07352894357277862
+   },
+   "ocr": {
+    "p_token": 0.039261745367676223,
+    "p_sentence": 0.86651611328125,
+    "p_combined": 0.039261745367676223,
+    "p_combined_both_marks": 0.07852349073535245
+   },
+   "reorder_30": {
+    "p_token": 9.509813930976734e-06,
+    "p_sentence": 1.0,
+    "p_combined": 9.509813930976734e-06,
+    "p_combined_both_marks": 1.9019627861953467e-05
+   },
+   "reorder_100": {
+    "p_token": 8.421989632410887e-07,
+    "p_sentence": 0.8029026985168457,
+    "p_combined": 8.421989632410887e-07,
+    "p_combined_both_marks": 1.6843979264821773e-06
+   },
+   "delete_20": {
+    "p_token": 0.00021285405701093618,
+    "p_sentence": 0.9249153137207031,
+    "p_combined": 0.00021285405701093618,
+    "p_combined_both_marks": 0.00042570811402187236
+   },
+   "delete_40": {
+    "p_token": 1.1641070240869476e-06,
+    "p_sentence": 1.0,
+    "p_combined": 1.1641070240869476e-06,
+    "p_combined_both_marks": 2.328214048173895e-06
+   },
+   "synonym_10": {
+    "p_token": 0.0006958545135504057,
+    "p_sentence": 0.9577648639678955,
+    "p_combined": 0.0006958545135504057,
+    "p_combined_both_marks": 0.0013917090271008115
+   },
+   "synonym_30": {
+    "p_token": 0.49182601784134616,
+    "p_sentence": 0.5447990894317627,
+    "p_combined": 0.49182601784134616,
+    "p_combined_both_marks": 0.9836520356826923
+   },
+   "edit_reword": {
+    "p_token": 9.509813930976734e-06,
+    "p_sentence": 1.0,
+    "p_combined": 9.509813930976734e-06,
+    "p_combined_both_marks": 1.9019627861953467e-05
+   },
+   "edit_shorten": {
+    "p_token": 1.5654081736414657e-05,
+    "p_sentence": 0.9436864852905273,
+    "p_combined": 1.5654081736414657e-05,
+    "p_combined_both_marks": 3.1308163472829314e-05
+   },
+   "edit_reorder": {
+    "p_token": 5.310741664253789e-06,
+    "p_sentence": 0.8029026985168457,
+    "p_combined": 5.310741664253789e-06,
+    "p_combined_both_marks": 1.0621483328507578e-05
+   },
+   "bury_30_pages": {
+    "p_token": 0.019239090683139042,
+    "p_sentence": 0.7771950987402592,
+    "p_combined": 0.019239090683139042,
+    "p_combined_both_marks": 0.038478181366278084,
+    "p_token_whole_pdf": 0.22485836109872018,
+    "region_page": 11,
+    "target_pages": [
+     11,
+     12
+    ]
+   }
+  },
+  "original": {
+   "p_token": 0.5852327147228833,
+   "p_sentence": 0.5447990894317627,
+   "p_combined": 0.5852327147228833,
+   "p_combined_both_marks": 1.0
+  },
+  "wrong_key": [
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.5447990894317627,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.5447990894317627,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.2866954803466797,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 0.5733909606933594
+   },
+   {
+    "p_token": 0.39604209079798525,
+    "p_sentence": 0.2866954803466797,
+    "p_combined": 0.39604209079798525,
+    "p_combined_both_marks": 0.5733909606933594
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.8029026985168457,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.5846569952474507,
+    "p_sentence": 1.0,
+    "p_combined": 0.5846569952474507,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.8086648437661559,
+    "p_sentence": 0.8029026985168457,
+    "p_combined": 0.8086648437661559,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.6278881563706336,
+    "p_sentence": 0.11462640762329102,
+    "p_combined": 0.6278881563706336,
+    "p_combined_both_marks": 0.22925281524658203
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.2866954803466797,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 0.5733909606933594
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.5447990894317627,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   }
+  ],
+  "perplexity": 15.56830863897413,
+  "perplexity_source": 16.193783557748095
+ },
+ "rainwater_harvesting/both": {
+  "doc": "rainwater_harvesting",
+  "mode": "both",
+  "sentences": 12,
+  "seconds": 573.9777014255524,
+  "attacks": {
+   "none": {
+    "p_token": 7.935397682851941e-10,
+    "p_sentence": 2.384185791015625e-07,
+    "p_combined": 1.5870795365703883e-09,
+    "p_combined_both_marks": 1.5870795365703883e-09
+   },
+   "pdf": {
+    "p_token": 0.0023605870384422797,
+    "p_sentence": 2.384185791015625e-07,
+    "p_combined": 4.76837158203125e-07,
+    "p_combined_both_marks": 4.76837158203125e-07
+   },
+   "ocr": {
+    "p_token": 0.0002782601308965848,
+    "p_sentence": 0.03759765625,
+    "p_combined": 0.0005565202617931696,
+    "p_combined_both_marks": 0.0005565202617931696
+   },
+   "reorder_30": {
+    "p_token": 2.753239114037856e-12,
+    "p_sentence": 0.03432750701904297,
+    "p_combined": 5.506478228075712e-12,
+    "p_combined_both_marks": 5.506478228075712e-12
+   },
+   "reorder_100": {
+    "p_token": 7.935397682851941e-10,
+    "p_sentence": 0.5447990894317627,
+    "p_combined": 1.5870795365703883e-09,
+    "p_combined_both_marks": 1.5870795365703883e-09
+   },
+   "delete_20": {
+    "p_token": 3.57241695227914e-07,
+    "p_sentence": 0.0001068115234375,
+    "p_combined": 7.14483390455828e-07,
+    "p_combined_both_marks": 7.14483390455828e-07
+   },
+   "delete_40": {
+    "p_token": 3.0890179084682437e-07,
+    "p_sentence": 0.03759765625,
+    "p_combined": 6.178035816936487e-07,
+    "p_combined_both_marks": 6.178035816936487e-07
+   },
+   "synonym_10": {
+    "p_token": 1.848244442521566e-06,
+    "p_sentence": 0.0011882781982421875,
+    "p_combined": 3.696488885043132e-06,
+    "p_combined_both_marks": 3.696488885043132e-06
+   },
+   "synonym_30": {
+    "p_token": 0.00018899774636128245,
+    "p_sentence": 0.11462640762329102,
+    "p_combined": 0.0003779954927225649,
+    "p_combined_both_marks": 0.0003779954927225649
+   },
+   "edit_reword": {
+    "p_token": 3.699950616901256e-10,
+    "p_sentence": 2.384185791015625e-07,
+    "p_combined": 7.399901233802512e-10,
+    "p_combined_both_marks": 7.399901233802512e-10
+   },
+   "edit_shorten": {
+    "p_token": 1.0739280218456179e-09,
+    "p_sentence": 2.956390380859375e-05,
+    "p_combined": 2.1478560436912358e-09,
+    "p_combined_both_marks": 2.1478560436912358e-09
+   },
+   "edit_reorder": {
+    "p_token": 1.6764281203106755e-09,
+    "p_sentence": 0.00012612342834472656,
+    "p_combined": 3.352856240621351e-09,
+    "p_combined_both_marks": 3.352856240621351e-09
+   },
+   "bury_30_pages": {
+    "p_token": 1.4857612251082136e-06,
+    "p_sentence": 0.17780231175444372,
+    "p_combined": 2.9715224502164273e-06,
+    "p_combined_both_marks": 2.9715224502164273e-06,
+    "p_token_whole_pdf": 0.12100732970209198,
+    "region_page": 12,
+    "target_pages": [
+     11,
+     12
+    ]
+   }
+  },
+  "original": {
+   "p_token": 0.5852327147228833,
+   "p_sentence": 0.5447990894317627,
+   "p_combined": 1.0,
+   "p_combined_both_marks": 1.0
+  },
+  "wrong_key": [
+   {
+    "p_token": 0.8176221529335486,
+    "p_sentence": 0.2866954803466797,
+    "p_combined": 0.5733909606933594,
+    "p_combined_both_marks": 0.5733909606933594
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.8029026985168457,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.09335447692461557,
+    "p_sentence": 0.11462640762329102,
+    "p_combined": 0.18670895384923114,
+    "p_combined_both_marks": 0.18670895384923114
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.5447990894317627,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.9997675509212558,
+    "p_sentence": 0.9577648639678955,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.685677964345772,
+    "p_sentence": 0.8029026985168457,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.6444028041071329,
+    "p_sentence": 0.2866954803466797,
+    "p_combined": 0.5733909606933594,
+    "p_combined_both_marks": 0.5733909606933594
+   },
+   {
+    "p_token": 0.35565138884174563,
+    "p_sentence": 0.8029026985168457,
+    "p_combined": 0.7113027776834913,
+    "p_combined_both_marks": 0.7113027776834913
+   },
+   {
+    "p_token": 0.35565138884174563,
+    "p_sentence": 0.2866954803466797,
+    "p_combined": 0.5733909606933594,
+    "p_combined_both_marks": 0.5733909606933594
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.2866954803466797,
+    "p_combined": 0.5733909606933594,
+    "p_combined_both_marks": 0.5733909606933594
+   }
+  ],
+  "perplexity": 16.959237873366842,
+  "perplexity_source": 16.193783557748095
+ },
+ "how_it_works/sentence": {
+  "doc": "how_it_works",
+  "mode": "sentence",
+  "sentences": 13,
+  "seconds": 995.1414694786072,
+  "attacks": {
+   "none": {
+    "p_token": 0.25435091649624175,
+    "p_sentence": 2.205371856689453e-06,
+    "p_combined": 2.205371856689453e-06,
+    "p_combined_both_marks": 4.410743713378906e-06
+   },
+   "pdf": {
+    "p_token": 0.2674392220361498,
+    "p_sentence": 2.205371856689453e-06,
+    "p_combined": 2.205371856689453e-06,
+    "p_combined_both_marks": 4.410743713378906e-06
+   },
+   "ocr": {
+    "p_token": 0.3419260707811741,
+    "p_sentence": 0.24359130859375,
+    "p_combined": 0.24359130859375,
+    "p_combined_both_marks": 0.4871826171875
+   },
+   "reorder_30": {
+    "p_token": 0.1632557464462686,
+    "p_sentence": 0.014252781867980957,
+    "p_combined": 0.014252781867980957,
+    "p_combined_both_marks": 0.028505563735961914
+   },
+   "reorder_100": {
+    "p_token": 0.3757736461248521,
+    "p_sentence": 0.05440223217010498,
+    "p_combined": 0.05440223217010498,
+    "p_combined_both_marks": 0.10880446434020996
+   },
+   "delete_20": {
+    "p_token": 0.5863140016254973,
+    "p_sentence": 0.0001068115234375,
+    "p_combined": 0.0001068115234375,
+    "p_combined_both_marks": 0.000213623046875
+   },
+   "delete_40": {
+    "p_token": 0.21391990556251606,
+    "p_sentence": 0.070556640625,
+    "p_combined": 0.070556640625,
+    "p_combined_both_marks": 0.14111328125
+   },
+   "synonym_10": {
+    "p_token": 0.07250105116171371,
+    "p_sentence": 0.15764367580413818,
+    "p_combined": 0.15764367580413818,
+    "p_combined_both_marks": 0.14500210232342742
+   },
+   "synonym_30": {
+    "p_token": 0.4543484210808222,
+    "p_sentence": 0.15764367580413818,
+    "p_combined": 0.15764367580413818,
+    "p_combined_both_marks": 0.31528735160827637
+   },
+   "edit_reword": {
+    "p_token": 0.25435091649624175,
+    "p_sentence": 2.205371856689453e-06,
+    "p_combined": 2.205371856689453e-06,
+    "p_combined_both_marks": 4.410743713378906e-06
+   },
+   "edit_shorten": {
+    "p_token": 0.2533799833902117,
+    "p_sentence": 0.00012612342834472656,
+    "p_combined": 0.00012612342834472656,
+    "p_combined_both_marks": 0.0002522468566894531
+   },
+   "edit_reorder": {
+    "p_token": 0.3757736461248521,
+    "p_sentence": 0.014252781867980957,
+    "p_combined": 0.014252781867980957,
+    "p_combined_both_marks": 0.028505563735961914
+   },
+   "bury_30_pages": {
+    "p_token": 1.0,
+    "p_sentence": 0.630597915594667,
+    "p_combined": 0.630597915594667,
+    "p_combined_both_marks": 1.0,
+    "p_token_whole_pdf": 0.2700472597467841,
+    "region_page": 19,
+    "target_pages": [
+     11,
+     12
+    ]
+   }
+  },
+  "original": {
+   "p_token": 0.363829334023035,
+   "p_sentence": 0.8416182398796082,
+   "p_combined": 0.8416182398796082,
+   "p_combined_both_marks": 0.72765866804607
+  },
+  "wrong_key": [
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 0.9683236479759216,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.5275141304440839,
+    "p_sentence": 0.8416182398796082,
+    "p_combined": 0.8416182398796082,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.2809710926771877,
+    "p_sentence": 0.8416182398796082,
+    "p_combined": 0.8416182398796082,
+    "p_combined_both_marks": 0.5619421853543753
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 0.9683236479759216,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.05440223217010498,
+    "p_combined": 0.05440223217010498,
+    "p_combined_both_marks": 0.10880446434020996
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.014252781867980957,
+    "p_combined": 0.014252781867980957,
+    "p_combined_both_marks": 0.028505563735961914
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.8416182398796082,
+    "p_combined": 0.8416182398796082,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.35122138261795044,
+    "p_combined": 0.35122138261795044,
+    "p_combined_both_marks": 0.7024427652359009
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.15764367580413818,
+    "p_combined": 0.15764367580413818,
+    "p_combined_both_marks": 0.31528735160827637
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 0.9683236479759216,
+    "p_combined_both_marks": 1.0
+   }
+  ],
+  "perplexity": 31.022445145909888,
+  "perplexity_source": 38.5331006718208
+ },
+ "how_it_works/token": {
+  "doc": "how_it_works",
+  "mode": "token",
+  "sentences": 13,
+  "seconds": 474.22115659713745,
+  "attacks": {
+   "none": {
+    "p_token": 4.705323394458192e-15,
+    "p_sentence": 0.8416182398796082,
+    "p_combined": 4.705323394458192e-15,
+    "p_combined_both_marks": 9.410646788916384e-15
+   },
+   "pdf": {
+    "p_token": 1.0239434764828582e-07,
+    "p_sentence": 0.8416182398796082,
+    "p_combined": 1.0239434764828582e-07,
+    "p_combined_both_marks": 2.0478869529657165e-07
+   },
+   "ocr": {
+    "p_token": 0.00038043830851079583,
+    "p_sentence": 0.3214569091796875,
+    "p_combined": 0.00038043830851079583,
+    "p_combined_both_marks": 0.0007608766170215917
+   },
+   "reorder_30": {
+    "p_token": 4.705323394458192e-15,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 4.705323394458192e-15,
+    "p_combined_both_marks": 9.410646788916384e-15
+   },
+   "reorder_100": {
+    "p_token": 6.858119878421236e-16,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 6.858119878421236e-16,
+    "p_combined_both_marks": 1.3716239756842472e-15
+   },
+   "delete_20": {
+    "p_token": 2.4541077860297285e-10,
+    "p_sentence": 0.6996612548828125,
+    "p_combined": 2.4541077860297285e-10,
+    "p_combined_both_marks": 4.908215572059457e-10
+   },
+   "delete_40": {
+    "p_token": 3.9125854576007687e-14,
+    "p_sentence": 1.0,
+    "p_combined": 3.9125854576007687e-14,
+    "p_combined_both_marks": 7.825170915201537e-14
+   },
+   "synonym_10": {
+    "p_token": 8.358851864766348e-11,
+    "p_sentence": 0.35122138261795044,
+    "p_combined": 8.358851864766348e-11,
+    "p_combined_both_marks": 1.6717703729532695e-10
+   },
+   "synonym_30": {
+    "p_token": 1.4203182482777208e-06,
+    "p_sentence": 0.05440223217010498,
+    "p_combined": 1.4203182482777208e-06,
+    "p_combined_both_marks": 2.8406364965554416e-06
+   },
+   "edit_reword": {
+    "p_token": 7.522117615688637e-14,
+    "p_sentence": 0.8416182398796082,
+    "p_combined": 7.522117615688637e-14,
+    "p_combined_both_marks": 1.5044235231377274e-13
+   },
+   "edit_shorten": {
+    "p_token": 6.056079508011455e-16,
+    "p_sentence": 0.9577648639678955,
+    "p_combined": 6.056079508011455e-16,
+    "p_combined_both_marks": 1.211215901602291e-15
+   },
+   "edit_reorder": {
+    "p_token": 6.858119878421236e-16,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 6.858119878421236e-16,
+    "p_combined_both_marks": 1.3716239756842472e-15
+   },
+   "bury_30_pages": {
+    "p_token": 4.667589739567582e-06,
+    "p_sentence": 0.630597915594667,
+    "p_combined": 4.667589739567582e-06,
+    "p_combined_both_marks": 9.335179479135163e-06,
+    "p_token_whole_pdf": 0.08970103906734224,
+    "region_page": 11,
+    "target_pages": [
+     11,
+     12
+    ]
+   }
+  },
+  "original": {
+   "p_token": 0.363829334023035,
+   "p_sentence": 0.35122138261795044,
+   "p_combined": 0.363829334023035,
+   "p_combined_both_marks": 0.7024427652359009
+  },
+  "wrong_key": [
+   {
+    "p_token": 0.11547345072349079,
+    "p_sentence": 0.8416182398796082,
+    "p_combined": 0.11547345072349079,
+    "p_combined_both_marks": 0.23094690144698157
+   },
+   {
+    "p_token": 0.14391046336082192,
+    "p_sentence": 0.6093249917030334,
+    "p_combined": 0.14391046336082192,
+    "p_combined_both_marks": 0.28782092672164383
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.15764367580413818,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 0.31528735160827637
+   },
+   {
+    "p_token": 0.500539074076285,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 0.500539074076285,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.6093249917030334,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.6093249917030334,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.6937868446897597,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 0.6937868446897597,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.6093249917030334,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.042845391956324225,
+    "p_sentence": 0.05440223217010498,
+    "p_combined": 0.042845391956324225,
+    "p_combined_both_marks": 0.08569078391264845
+   }
+  ],
+  "perplexity": 29.899555059102845,
+  "perplexity_source": 38.5331006718208
+ },
+ "how_it_works/both": {
+  "doc": "how_it_works",
+  "mode": "both",
+  "sentences": 13,
+  "seconds": 1025.8795309066772,
+  "attacks": {
+   "none": {
+    "p_token": 2.5292437672240286e-07,
+    "p_sentence": 2.205371856689453e-06,
+    "p_combined": 5.058487534448057e-07,
+    "p_combined_both_marks": 5.058487534448057e-07
+   },
+   "pdf": {
+    "p_token": 0.013423107050281354,
+    "p_sentence": 2.205371856689453e-06,
+    "p_combined": 4.410743713378906e-06,
+    "p_combined_both_marks": 4.410743713378906e-06
+   },
+   "ocr": {
+    "p_token": 0.022888366320732236,
+    "p_sentence": 0.0272979736328125,
+    "p_combined": 0.04577673264146447,
+    "p_combined_both_marks": 0.04577673264146447
+   },
+   "reorder_30": {
+    "p_token": 1.3004648148959272e-07,
+    "p_sentence": 3.7610530853271484e-05,
+    "p_combined": 2.6009296297918543e-07,
+    "p_combined_both_marks": 2.6009296297918543e-07
+   },
+   "reorder_100": {
+    "p_token": 1.6887344257818413e-06,
+    "p_sentence": 0.002781510353088379,
+    "p_combined": 3.3774688515636827e-06,
+    "p_combined_both_marks": 3.3774688515636827e-06
+   },
+   "delete_20": {
+    "p_token": 1.5775453548802378e-07,
+    "p_sentence": 0.0001068115234375,
+    "p_combined": 3.1550907097604757e-07,
+    "p_combined_both_marks": 3.1550907097604757e-07
+   },
+   "delete_40": {
+    "p_token": 3.1433231221059023e-06,
+    "p_sentence": 0.0013427734375,
+    "p_combined": 6.2866462442118045e-06,
+    "p_combined_both_marks": 6.2866462442118045e-06
+   },
+   "synonym_10": {
+    "p_token": 2.384304862272561e-06,
+    "p_sentence": 0.002781510353088379,
+    "p_combined": 4.768609724545122e-06,
+    "p_combined_both_marks": 4.768609724545122e-06
+   },
+   "synonym_30": {
+    "p_token": 7.498858829112644e-06,
+    "p_sentence": 0.002781510353088379,
+    "p_combined": 1.4997717658225289e-05,
+    "p_combined_both_marks": 1.4997717658225289e-05
+   },
+   "edit_reword": {
+    "p_token": 2.5292437672240286e-07,
+    "p_sentence": 2.205371856689453e-06,
+    "p_combined": 5.058487534448057e-07,
+    "p_combined_both_marks": 5.058487534448057e-07
+   },
+   "edit_shorten": {
+    "p_token": 2.1093502995608222e-07,
+    "p_sentence": 8.106231689453125e-06,
+    "p_combined": 4.2187005991216444e-07,
+    "p_combined_both_marks": 4.2187005991216444e-07
+   },
+   "edit_reorder": {
+    "p_token": 1.6887344257818413e-06,
+    "p_sentence": 0.0003916621208190918,
+    "p_combined": 3.3774688515636827e-06,
+    "p_combined_both_marks": 3.3774688515636827e-06
+   },
+   "bury_30_pages": {
+    "p_token": 0.005959037127282105,
+    "p_sentence": 0.18826881021438044,
+    "p_combined": 0.01191807425456421,
+    "p_combined_both_marks": 0.01191807425456421,
+    "p_token_whole_pdf": 0.20508827259506068,
+    "region_page": 11,
+    "target_pages": [
+     11,
+     12
+    ]
+   }
+  },
+  "original": {
+   "p_token": 0.363829334023035,
+   "p_sentence": 0.35122138261795044,
+   "p_combined": 0.7024427652359009,
+   "p_combined_both_marks": 0.7024427652359009
+  },
+  "wrong_key": [
+   {
+    "p_token": 0.4267789916405194,
+    "p_sentence": 0.8416182398796082,
+    "p_combined": 0.8535579832810388,
+    "p_combined_both_marks": 0.8535579832810388
+   },
+   {
+    "p_token": 0.9844811776418089,
+    "p_sentence": 0.8416182398796082,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.9216122315809059,
+    "p_sentence": 0.014252781867980957,
+    "p_combined": 0.028505563735961914,
+    "p_combined_both_marks": 0.028505563735961914
+   },
+   {
+    "p_token": 0.710138556529134,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.8220332975686018,
+    "p_sentence": 0.8416182398796082,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.37917804135847355,
+    "p_sentence": 0.15764367580413818,
+    "p_combined": 0.31528735160827637,
+    "p_combined_both_marks": 0.31528735160827637
+   },
+   {
+    "p_token": 0.21185469088860728,
+    "p_sentence": 0.6093249917030334,
+    "p_combined": 0.42370938177721457,
+    "p_combined_both_marks": 0.42370938177721457
+   },
+   {
+    "p_token": 0.4267789916405194,
+    "p_sentence": 0.35122138261795044,
+    "p_combined": 0.7024427652359009,
+    "p_combined_both_marks": 0.7024427652359009
+   },
+   {
+    "p_token": 0.14770956988031833,
+    "p_sentence": 0.9683236479759216,
+    "p_combined": 0.29541913976063666,
+    "p_combined_both_marks": 0.29541913976063666
+   },
+   {
+    "p_token": 0.47547004002062737,
+    "p_sentence": 0.35122138261795044,
+    "p_combined": 0.7024427652359009,
+    "p_combined_both_marks": 0.7024427652359009
+   }
+  ],
+  "perplexity": 37.80178808180382,
+  "perplexity_source": 38.5331006718208
+ },
+ "literature_review/sentence": {
+  "doc": "literature_review",
+  "mode": "sentence",
+  "sentences": 14,
+  "seconds": 1340.1194968223572,
+  "attacks": {
+   "none": {
+    "p_token": 1.0,
+    "p_sentence": 1.1056661605834961e-05,
+    "p_combined": 1.1056661605834961e-05,
+    "p_combined_both_marks": 2.2113323211669922e-05
+   },
+   "pdf": {
+    "p_token": 1.0,
+    "p_sentence": 1.1056661605834961e-05,
+    "p_combined": 1.1056661605834961e-05,
+    "p_combined_both_marks": 2.2113323211669922e-05
+   },
+   "ocr": {
+    "p_token": 1.0,
+    "p_sentence": 0.0011882781982421875,
+    "p_combined": 0.0011882781982421875,
+    "p_combined_both_marks": 0.002376556396484375
+   },
+   "reorder_30": {
+    "p_token": 1.0,
+    "p_sentence": 0.0009891241788864136,
+    "p_combined": 0.0009891241788864136,
+    "p_combined_both_marks": 0.001978248357772827
+   },
+   "reorder_100": {
+    "p_token": 1.0,
+    "p_sentence": 0.4157472848892212,
+    "p_combined": 0.4157472848892212,
+    "p_combined_both_marks": 0.8314945697784424
+   },
+   "delete_20": {
+    "p_token": 0.5749228795360091,
+    "p_sentence": 0.000415802001953125,
+    "p_combined": 0.000415802001953125,
+    "p_combined_both_marks": 0.00083160400390625
+   },
+   "delete_40": {
+    "p_token": 0.4138893974912147,
+    "p_sentence": 0.24359130859375,
+    "p_combined": 0.24359130859375,
+    "p_combined_both_marks": 0.4871826171875
+   },
+   "synonym_10": {
+    "p_token": 0.6371083845067556,
+    "p_sentence": 0.00012612342834472656,
+    "p_combined": 0.00012612342834472656,
+    "p_combined_both_marks": 0.0002522468566894531
+   },
+   "synonym_30": {
+    "p_token": 0.03788504363001492,
+    "p_sentence": 0.4157472848892212,
+    "p_combined": 0.4157472848892212,
+    "p_combined_both_marks": 0.07577008726002984
+   },
+   "edit_reword": {
+    "p_token": 1.0,
+    "p_sentence": 1.1056661605834961e-05,
+    "p_combined": 1.1056661605834961e-05,
+    "p_combined_both_marks": 2.2113323211669922e-05
+   },
+   "edit_shorten": {
+    "p_token": 1.0,
+    "p_sentence": 0.0003916621208190918,
+    "p_combined": 0.0003916621208190918,
+    "p_combined_both_marks": 0.0007833242416381836
+   },
+   "edit_reorder": {
+    "p_token": 0.8442219150518997,
+    "p_sentence": 0.024290144443511963,
+    "p_combined": 0.024290144443511963,
+    "p_combined_both_marks": 0.048580288887023926
+   },
+   "bury_30_pages": {
+    "p_token": 1.0,
+    "p_sentence": 0.7005580914560179,
+    "p_combined": 0.7005580914560179,
+    "p_combined_both_marks": 1.0,
+    "p_token_whole_pdf": 0.4553585961068064,
+    "region_page": 19,
+    "target_pages": [
+     11,
+     12
+    ]
+   }
+  },
+  "original": {
+   "p_token": 0.42961933023457316,
+   "p_sentence": 1.0,
+   "p_combined": 1.0,
+   "p_combined_both_marks": 0.8592386604691463
+  },
+  "wrong_key": [
+   {
+    "p_token": 0.12400381915754888,
+    "p_sentence": 0.6673983037471771,
+    "p_combined": 0.6673983037471771,
+    "p_combined_both_marks": 0.24800763831509776
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.20603810250759125,
+    "p_combined": 0.20603810250759125,
+    "p_combined_both_marks": 0.4120762050151825
+   },
+   {
+    "p_token": 0.11076256109801444,
+    "p_sentence": 0.0056493282318115234,
+    "p_combined": 0.0056493282318115234,
+    "p_combined_both_marks": 0.011298656463623047
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 1.0,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.4157472848892212,
+    "p_combined": 0.4157472848892212,
+    "p_combined_both_marks": 0.8314945697784424
+   },
+   {
+    "p_token": 0.48463463440010024,
+    "p_sentence": 0.4157472848892212,
+    "p_combined": 0.4157472848892212,
+    "p_combined_both_marks": 0.8314945697784424
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.20603810250759125,
+    "p_combined": 0.20603810250759125,
+    "p_combined_both_marks": 0.4120762050151825
+   },
+   {
+    "p_token": 0.3561669022966557,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 0.8732945919036865,
+    "p_combined_both_marks": 0.7123338045933114
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.4157472848892212,
+    "p_combined": 0.4157472848892212,
+    "p_combined_both_marks": 0.8314945697784424
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.20603810250759125,
+    "p_combined": 0.20603810250759125,
+    "p_combined_both_marks": 0.4120762050151825
+   }
+  ],
+  "perplexity": 78.51950407863487,
+  "perplexity_source": 134.4745946354572
+ },
+ "literature_review/token": {
+  "doc": "literature_review",
+  "mode": "token",
+  "sentences": 14,
+  "seconds": 499.28055143356323,
+  "attacks": {
+   "none": {
+    "p_token": 1.0205947861160298e-05,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 1.0205947861160298e-05,
+    "p_combined_both_marks": 2.0411895722320597e-05
+   },
+   "pdf": {
+    "p_token": 0.003803350722836097,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 0.003803350722836097,
+    "p_combined_both_marks": 0.007606701445672194
+   },
+   "ocr": {
+    "p_token": 0.1676481851914991,
+    "p_sentence": 1.0,
+    "p_combined": 0.1676481851914991,
+    "p_combined_both_marks": 0.3352963703829982
+   },
+   "reorder_30": {
+    "p_token": 6.2777139904882994e-06,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 6.2777139904882994e-06,
+    "p_combined_both_marks": 1.2555427980976599e-05
+   },
+   "reorder_100": {
+    "p_token": 0.0001509170727700066,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 0.0001509170727700066,
+    "p_combined_both_marks": 0.0003018341455400132
+   },
+   "delete_20": {
+    "p_token": 0.0005519189333201967,
+    "p_sentence": 1.0,
+    "p_combined": 0.0005519189333201967,
+    "p_combined_both_marks": 0.0011038378666403934
+   },
+   "delete_40": {
+    "p_token": 0.005066043737655176,
+    "p_sentence": 0.5550537109375,
+    "p_combined": 0.005066043737655176,
+    "p_combined_both_marks": 0.010132087475310352
+   },
+   "synonym_10": {
+    "p_token": 2.4522862093731363e-05,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 2.4522862093731363e-05,
+    "p_combined_both_marks": 4.9045724187462726e-05
+   },
+   "synonym_30": {
+    "p_token": 0.16466513145771602,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 0.16466513145771602,
+    "p_combined_both_marks": 0.32933026291543205
+   },
+   "edit_reword": {
+    "p_token": 5.853043362468956e-05,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 5.853043362468956e-05,
+    "p_combined_both_marks": 0.00011706086724937912
+   },
+   "edit_shorten": {
+    "p_token": 2.7684014912798164e-05,
+    "p_sentence": 0.6093249917030334,
+    "p_combined": 2.7684014912798164e-05,
+    "p_combined_both_marks": 5.536802982559633e-05
+   },
+   "edit_reorder": {
+    "p_token": 4.114866434075792e-05,
+    "p_sentence": 0.6673983037471771,
+    "p_combined": 4.114866434075792e-05,
+    "p_combined_both_marks": 8.229732868151584e-05
+   },
+   "bury_30_pages": {
+    "p_token": 0.0019723045108522718,
+    "p_sentence": 0.7005580914560179,
+    "p_combined": 0.0019723045108522718,
+    "p_combined_both_marks": 0.0039446090217045435,
+    "p_token_whole_pdf": 0.1299319187834895,
+    "region_page": 11,
+    "target_pages": [
+     11,
+     12
+    ]
+   }
+  },
+  "original": {
+   "p_token": 0.42961933023457316,
+   "p_sentence": 0.20603810250759125,
+   "p_combined": 0.42961933023457316,
+   "p_combined_both_marks": 0.4120762050151825
+  },
+  "wrong_key": [
+   {
+    "p_token": 0.18990337038809849,
+    "p_sentence": 0.20603810250759125,
+    "p_combined": 0.18990337038809849,
+    "p_combined_both_marks": 0.37980674077619697
+   },
+   {
+    "p_token": 0.8575479685854857,
+    "p_sentence": 0.20603810250759125,
+    "p_combined": 0.8575479685854857,
+    "p_combined_both_marks": 0.4120762050151825
+   },
+   {
+    "p_token": 0.4258074293251277,
+    "p_sentence": 0.6673983037471771,
+    "p_combined": 0.4258074293251277,
+    "p_combined_both_marks": 0.8516148586502554
+   },
+   {
+    "p_token": 0.3685203920914528,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 0.3685203920914528,
+    "p_combined_both_marks": 0.7370407841829056
+   },
+   {
+    "p_token": 0.3964292637988017,
+    "p_sentence": 0.6673983037471771,
+    "p_combined": 0.3964292637988017,
+    "p_combined_both_marks": 0.7928585275976034
+   },
+   {
+    "p_token": 0.15741582255330444,
+    "p_sentence": 0.9762427359819412,
+    "p_combined": 0.15741582255330444,
+    "p_combined_both_marks": 0.3148316451066089
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.5893332614485334,
+    "p_sentence": 0.6673983037471771,
+    "p_combined": 0.5893332614485334,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   }
+  ],
+  "perplexity": 61.77825049072553,
+  "perplexity_source": 134.4745946354572
+ },
+ "literature_review/both": {
+  "doc": "literature_review",
+  "mode": "both",
+  "sentences": 14,
+  "seconds": 662.4472901821136,
+  "attacks": {
+   "none": {
+    "p_token": 4.261068592946715e-08,
+    "p_sentence": 1.4901161193847656e-08,
+    "p_combined": 2.9802322387695312e-08,
+    "p_combined_both_marks": 2.9802322387695312e-08
+   },
+   "pdf": {
+    "p_token": 0.0007181695047303671,
+    "p_sentence": 1.4901161193847656e-08,
+    "p_combined": 2.9802322387695312e-08,
+    "p_combined_both_marks": 2.9802322387695312e-08
+   },
+   "ocr": {
+    "p_token": 0.05263705673388612,
+    "p_sentence": 0.03432750701904297,
+    "p_combined": 0.06865501403808594,
+    "p_combined_both_marks": 0.06865501403808594
+   },
+   "reorder_30": {
+    "p_token": 3.9923389425855596e-07,
+    "p_sentence": 0.00012612342834472656,
+    "p_combined": 7.984677885171119e-07,
+    "p_combined_both_marks": 7.984677885171119e-07
+   },
+   "reorder_100": {
+    "p_token": 6.802993326557094e-07,
+    "p_sentence": 0.6673983037471771,
+    "p_combined": 1.3605986653114187e-06,
+    "p_combined_both_marks": 1.3605986653114187e-06
+   },
+   "delete_20": {
+    "p_token": 1.7088812644384206e-07,
+    "p_sentence": 2.956390380859375e-05,
+    "p_combined": 3.417762528876841e-07,
+    "p_combined_both_marks": 3.417762528876841e-07
+   },
+   "delete_40": {
+    "p_token": 6.133957428402214e-06,
+    "p_sentence": 0.070556640625,
+    "p_combined": 1.2267914856804428e-05,
+    "p_combined_both_marks": 1.2267914856804428e-05
+   },
+   "synonym_10": {
+    "p_token": 5.16756900392225e-06,
+    "p_sentence": 0.0056493282318115234,
+    "p_combined": 1.03351380078445e-05,
+    "p_combined_both_marks": 1.03351380078445e-05
+   },
+   "synonym_30": {
+    "p_token": 0.586080228638846,
+    "p_sentence": 0.4157472848892212,
+    "p_combined": 0.8314945697784424,
+    "p_combined_both_marks": 0.8314945697784424
+   },
+   "edit_reword": {
+    "p_token": 3.724386963105963e-07,
+    "p_sentence": 1.4901161193847656e-08,
+    "p_combined": 2.9802322387695312e-08,
+    "p_combined_both_marks": 2.9802322387695312e-08
+   },
+   "edit_shorten": {
+    "p_token": 5.581258844874893e-07,
+    "p_sentence": 5.960464477539063e-08,
+    "p_combined": 1.1920928955078125e-07,
+    "p_combined_both_marks": 1.1920928955078125e-07
+   },
+   "edit_reorder": {
+    "p_token": 2.3716441743071667e-08,
+    "p_sentence": 0.00012612342834472656,
+    "p_combined": 4.7432883486143335e-08,
+    "p_combined_both_marks": 4.7432883486143335e-08
+   },
+   "bury_30_pages": {
+    "p_token": 0.005475668890390614,
+    "p_sentence": 0.15998434413812293,
+    "p_combined": 0.010951337780781228,
+    "p_combined_both_marks": 0.010951337780781228,
+    "p_token_whole_pdf": 0.1305463786691959,
+    "region_page": 11,
+    "target_pages": [
+     11,
+     12
+    ]
+   }
+  },
+  "original": {
+   "p_token": 0.42961933023457316,
+   "p_sentence": 0.20603810250759125,
+   "p_combined": 0.4120762050151825,
+   "p_combined_both_marks": 0.4120762050151825
+  },
+  "wrong_key": [
+   {
+    "p_token": 0.17465719371914387,
+    "p_sentence": 0.6673983037471771,
+    "p_combined": 0.34931438743828774,
+    "p_combined_both_marks": 0.34931438743828774
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.4157472848892212,
+    "p_combined": 0.8314945697784424,
+    "p_combined_both_marks": 0.8314945697784424
+   },
+   {
+    "p_token": 0.39301534624137047,
+    "p_sentence": 0.6673983037471771,
+    "p_combined": 0.7860306924827409,
+    "p_combined_both_marks": 0.7860306924827409
+   },
+   {
+    "p_token": 0.39301534624137047,
+    "p_sentence": 0.9762427359819412,
+    "p_combined": 0.7860306924827409,
+    "p_combined_both_marks": 0.7860306924827409
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.4157472848892212,
+    "p_combined": 0.8314945697784424,
+    "p_combined_both_marks": 0.8314945697784424
+   },
+   {
+    "p_token": 0.9596234326939288,
+    "p_sentence": 0.6673983037471771,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 0.36510765926376476,
+    "p_sentence": 0.8732945919036865,
+    "p_combined": 0.7302153185275295,
+    "p_combined_both_marks": 0.7302153185275295
+   },
+   {
+    "p_token": 0.9198562872679639,
+    "p_sentence": 0.9762427359819412,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.08021259307861328,
+    "p_combined": 0.16042518615722656,
+    "p_combined_both_marks": 0.16042518615722656
+   },
+   {
+    "p_token": 1.0,
+    "p_sentence": 0.6673983037471771,
+    "p_combined": 1.0,
+    "p_combined_both_marks": 1.0
+   }
+  ],
+  "perplexity": 52.44370981122066,
+  "perplexity_source": 134.4745946354572
+ }
+}

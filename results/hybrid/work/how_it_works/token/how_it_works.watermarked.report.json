@@ -1,0 +1,180 @@
+{
+  "input": {
+    "file": "how_it_works.txt",
+    "format": "txt",
+    "sha256": "0204a4ef570e93749dc9c7b3c94d6b307c85ef6f598418da69fd3d107d6fec85",
+    "paragraphs": 2,
+    "sentences": 13
+  },
+  "outputs": {
+    "docx": {
+      "file": "how_it_works.watermarked.docx",
+      "sha256": "89854d598694f7425741646e9c41e5b900822322bfe967a2392e22774f944d2a"
+    },
+    "txt": {
+      "file": "how_it_works.watermarked.txt",
+      "sha256": "6d9179527d012444c21d67ed512bd31475e65a4c7931f186422475f97e8cda46"
+    },
+    "pdf": {
+      "file": "how_it_works.watermarked.pdf",
+      "sha256": "feec203ed2ea26e9048138026c05cae6c0530e3111ee038e336ebf14144bfb7d"
+    }
+  },
+  "key_id": "d9bed0d58887",
+  "verdict": "NOT DETECTED: 2 of 12 transitions valid (chance 25%), p = 8.42e-01, alpha = 0.01",
+  "checks": {
+    "as_saved": {
+      "sentence_count": 13,
+      "evaluated_transitions": 12,
+      "valid_transitions": 2,
+      "valid_ratio": 0.16666666666666666,
+      "expected_ratio": 0.25,
+      "z_score": -0.6666666666666666,
+      "p_value": 0.8416182398796082,
+      "alpha": 0.01,
+      "detected": false,
+      "status": "ok"
+    },
+    "source_document": {
+      "sentence_count": 13,
+      "evaluated_transitions": 12,
+      "valid_transitions": 4,
+      "valid_ratio": 0.3333333333333333,
+      "expected_ratio": 0.25,
+      "z_score": 0.6666666666666666,
+      "p_value": 0.35122138261795044,
+      "alpha": 0.01,
+      "detected": false,
+      "status": "ok"
+    },
+    "wrong_key": {
+      "sentence_count": 13,
+      "evaluated_transitions": 12,
+      "valid_transitions": 2,
+      "valid_ratio": 0.16666666666666666,
+      "expected_ratio": 0.25,
+      "z_score": -0.6666666666666666,
+      "p_value": 0.8416182398796082,
+      "alpha": 0.01,
+      "detected": false,
+      "status": "ok"
+    },
+    "pdf_text": {
+      "sentence_count": 13,
+      "evaluated_transitions": 12,
+      "valid_transitions": 2,
+      "valid_ratio": 0.16666666666666666,
+      "expected_ratio": 0.25,
+      "z_score": -0.6666666666666666,
+      "p_value": 0.8416182398796082,
+      "alpha": 0.01,
+      "detected": false,
+      "status": "ok"
+    },
+    "attack:reorder_30": {
+      "sentence_count": 13,
+      "evaluated_transitions": 12,
+      "valid_transitions": 1,
+      "valid_ratio": 0.08333333333333333,
+      "expected_ratio": 0.25,
+      "z_score": -1.3333333333333333,
+      "p_value": 0.9683236479759216,
+      "alpha": 0.01,
+      "detected": false,
+      "status": "ok"
+    },
+    "attack:delete_20": {
+      "sentence_count": 10,
+      "evaluated_transitions": 9,
+      "valid_transitions": 2,
+      "valid_ratio": 0.2222222222222222,
+      "expected_ratio": 0.25,
+      "z_score": -0.19245008972987526,
+      "p_value": 0.6996612548828125,
+      "alpha": 0.01,
+      "detected": false,
+      "status": "ok"
+    },
+    "attack:synonym_10": {
+      "sentence_count": 13,
+      "evaluated_transitions": 12,
+      "valid_transitions": 4,
+      "valid_ratio": 0.3333333333333333,
+      "expected_ratio": 0.25,
+      "z_score": 0.6666666666666666,
+      "p_value": 0.35122138261795044,
+      "alpha": 0.01,
+      "detected": false,
+      "status": "ok"
+    },
+    "attack:ocr_sim_2": {
+      "sentence_count": 13,
+      "evaluated_transitions": 12,
+      "valid_transitions": 3,
+      "valid_ratio": 0.25,
+      "expected_ratio": 0.25,
+      "z_score": 0.0,
+      "p_value": 0.6093249917030334,
+      "alpha": 0.01,
+      "detected": false,
+      "status": "ok"
+    }
+  },
+  "generation": {
+    "sentence_count": 13,
+    "total_attempts": 20,
+    "attempts_per_accepted_sentence": 1.6666666666666667,
+    "rejected_invalid_state": 0,
+    "rejected_margin": 0,
+    "empty_candidates": 7,
+    "fallback_count": 0,
+    "stopped_early": false,
+    "stop_reason": "",
+    "generation_seconds": 468.9970941543579,
+    "encode_seconds": 0.0,
+    "constrained_fallbacks": 0,
+    "fallback_rate": 0.0,
+    "candidates_filtered": 56,
+    "filter_reasons": {
+      "dissimilar": 32,
+      "copy": 21,
+      "incomplete": 2,
+      "new_number": 1
+    }
+  },
+  "fidelity": {
+    "mean_similarity": 0.7940279245376587,
+    "flagged_paragraphs": [
+      0
+    ],
+    "paragraphs_missing_numbers": [
+      1
+    ]
+  },
+  "config": {
+    "n_bits": 4,
+    "lmbd": 0.25,
+    "margin": 0.0,
+    "max_trials": 100,
+    "candidates_per_call": 16,
+    "max_sentences_per_block": 12,
+    "min_similarity": 0.6,
+    "fidelity_warn": 0.75,
+    "alpha": 0.01,
+    "write_pdf": true,
+    "mode": "token",
+    "token_delta": 2.0,
+    "token_gamma": 0.5,
+    "token_context_width": 4
+  },
+  "environment": {
+    "timestamp": "2026-12-14 18:02:05",
+    "python": "3.10.12",
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+    "torch": "2.10.0+cpu",
+    "transformers": "5.5.4",
+    "sentence_transformers": "6.3.0",
+    "device": "cpu"
+  },
+  "seconds": 474.22115659713745
+}
