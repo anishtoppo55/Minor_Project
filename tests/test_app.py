@@ -102,3 +102,30 @@ def test_engine_without_server_key_uses_request_keys(tmp_path):
     a = engine.check(str(doc), 4, 0.25, 0.01, key="first-user-key-123")
     b = engine.check(str(doc), 4, 0.25, 0.01, key="second-user-key-456")
     assert a["key_id"] != b["key_id"] and engine.key_id is None
+
+
+def test_token_delta_validation_and_defaults():
+    from semwm.app import validate_token_delta
+
+    s = Settings()
+    assert s.token_mark is True and s.token_delta == 2.0
+    assert validate_token_delta("2.5") == 2.5
+    for bad in (0.1, 6, "x", None):
+        with pytest.raises(ValueError):
+            validate_token_delta(bad)
+
+
+def test_marks_table_has_three_rows_and_region_callout():
+    from semwm.app import best_region_html, marks_table
+
+    r = {"marks": {"p_token": 1e-6, "p_sentence": 0.2, "p_combined": 2e-6, "alpha": 0.01},
+         "checks": {"token": {"tokens_evaluated": 120, "green_ratio": 0.7},
+                    "as_saved": {"valid_transitions": 3, "evaluated_transitions": 10}},
+         "best_region": {"page": 3, "adjusted_p": 1e-5, "candidate_count": 40, "significant": True,
+                         "text": "<b>x</b>"}}
+    rows = marks_table(r)
+    assert [x[0] for x in rows] == ["Token mark", "Sentence mark", "Combined (2 x smaller p)"]
+    assert [x[3] for x in rows] == ["yes", "no", "yes"]
+    out = best_region_html(r)
+    assert "page 3" in out and "&lt;b&gt;" in out and best_region_html({}) == ""
+    assert marks_table({"marks": {}, "checks": {}})[0][2] == "n/a"

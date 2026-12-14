@@ -65,17 +65,83 @@ def explain_sentences(sentences: list[str], encoder, partition) -> list[dict]:
             for i, (s, st) in enumerate(zip(sentences, states))]
 
 
+def _plain_text(doc) -> str:
+    return "\n\n".join(b.text for b in doc.blocks if b.text and b.text.strip())
+
+
+def _p_or_none(check: dict) -> float | None:
+    return float(check["p_value"]) if check.get("status") == "ok" and "p_value" in check else None
+
+
 def verify_file(path: str | Path, secret_key: str, encoder, alpha: float = 0.01,
-                roundtrips: tuple[str, ...] = (), cfg: SemStampConfig | None = None, explain: bool = False) -> dict:
-    """Detect on the file as read from disk, plus any requested round trips ("pdf", "ocr")."""
+                roundtrips: tuple[str, ...] = (), cfg: SemStampConfig | None = None, explain: bool = False,
+                mode: str = "sentence", token_delta: float = 2.0, token_gamma: float = 0.5,
+                token_context_width: int = 4, scan_regions: bool = True) -> dict:
+    """Detect on the file as read from disk, plus any requested round trips ("pdf", "ocr").
+
+    `mode` says which marks to check: "sentence" (default, the original behavior, raw key),
+    "token", "both" (derived sub-keys), or "auto" (unknown: the sentence mark is tried with the
+    raw key and with the derived one, and the smaller p is doubled for the two tries).
+    The result's "marks" holds p_token, p_sentence and p_combined (None when not applicable);
+    p_combined = min(1, 2 * min(p_token, p_sentence)).
+    """
+    from ..keys import derive_subkeys
+    from .token_check import combined_p
+
+    if mode not in ("sentence", "token", "both", "auto"):
+        raise ValueError("mode must be 'sentence', 'token', 'both' or 'auto'")
     path = Path(path)
-    partition = make_partition(encoder, secret_key, cfg)
     doc = read_document(path)
-    report = {"file": str(path), "sha256": sha256_file(path), "key_id": key_id(secret_key),
-              "checks": {"as_saved": detect_sentence_list(chain_sentences(doc.blocks), encoder, partition, alpha)}}
-    if roundtrips:
+    sentences = chain_sentences(doc.blocks)
+    derived_sentence_key, token_key = derive_subkeys(secret_key)
+    report = {"file": str(path), "sha256": sha256_file(path), "key_id": key_id(secret_key), "mode": mode,
+              "checks": {}}
+
+    # Sentence mark
+    sentence_check, p_sentence = None, None
+    if mode in ("sentence", "both", "auto"):
+        keys = {"sentence": [secret_key], "both": [derived_sentence_key],
+                "auto": [secret_key, derived_sentence_key]}[mode]
+        results = [detect_sentence_list(sentences, encoder, make_partition(encoder, k, cfg), alpha) for k in keys]
+        best = min(range(len(results)), key=lambda i: results[i].get("p_value", 2.0) if results[i].get("status") == "ok" else 2.0)
+        sentence_check, sentence_key = results[best], keys[best]
+        p_sentence = _p_or_none(sentence_check)
+        if p_sentence is not None and len(keys) > 1:
+            p_sentence = min(1.0, p_sentence * len(keys))
+        report["checks"]["as_saved"] = sentence_check
+    else:
+        sentence_key = derived_sentence_key
+        report["checks"]["as_saved"] = {"status": "not_applicable"}
+
+    # Token mark
+    token_check, p_token = None, None
+    if mode in ("token", "both", "auto"):
+        from .token_check import scan_pdf_regions, token_detect
+
+        try:
+            token_check = token_detect(_plain_text(doc), token_key, token_delta, token_gamma,
+                                       token_context_width, alpha)
+            p_token = float(token_check["p_value"]) if token_check["status"] == "ok" else None
+        except (OSError, KeyError, ImportError) as exc:  # tokenizer files missing
+            token_check = {"status": f"unavailable: {exc}"}
+        if scan_regions and path.suffix.lower() == ".pdf" and token_check.get("status") != "unavailable":
+            try:
+                scan = scan_pdf_regions(path, token_key, token_delta, token_gamma, token_context_width, alpha)
+                report["best_region"] = scan["best_region_summary"]
+                report["region_scan"] = {k: scan[k] for k in ("verdict", "document_p", "candidate_count", "pages_scored")}
+            except Exception as exc:  # the whole-text test above still stands
+                report["region_scan"] = {"status": f"unavailable: {exc}"}
+        report["checks"]["token"] = token_check
+    report["marks"] = {"p_token": p_token, "p_sentence": p_sentence, "p_combined": combined_p(p_token, p_sentence),
+                       "alpha": alpha}
+    # Combined verdict: either mark, or the Bonferroni combination, is below alpha.
+    pc = report["marks"]["p_combined"]
+    report["marks"]["detected"] = bool(pc is not None and pc <= alpha)
+
+    if roundtrips and sentence_check is not None:
         from ..documents.pdf_ocr import available_engine, pdf_ocr
 
+        partition = make_partition(encoder, sentence_key, cfg)
         with tempfile.TemporaryDirectory() as tmp:
             pdf = path
             if path.suffix.lower() == ".docx":
@@ -93,10 +159,18 @@ def verify_file(path: str | Path, secret_key: str, encoder, alpha: float = 0.01,
                     txt.write_text(pdf_ocr(pdf, dpi=150), encoding="utf-8")
                     report["checks"]["ocr"] = detect_sentence_list(
                         chain_sentences(read_document(txt).blocks), encoder, partition, alpha)
-    report["verdict"] = verdict(report["checks"]["as_saved"])
+    report["verdict"] = verdict(sentence_check) if sentence_check is not None else combined_verdict(report["marks"])
     if explain:
-        report["sentences"] = explain_sentences(chain_sentences(doc.blocks), encoder, partition)
+        report["sentences"] = explain_sentences(sentences, encoder, make_partition(encoder, sentence_key, cfg))
     return report
+
+
+def combined_verdict(marks: dict) -> str:
+    pc = marks.get("p_combined")
+    if pc is None:
+        return "INCONCLUSIVE: not enough text for any mark"
+    word = "WATERMARK DETECTED" if marks["detected"] else "NOT DETECTED"
+    return f"{word}: combined p = {pc:.2e}, alpha = {marks['alpha']}"
 
 
 def verdict(check: dict) -> str:

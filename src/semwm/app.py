@@ -40,6 +40,21 @@ class Settings:
     temperature: float = 0.9
     min_similarity: float = 0.6
     alpha: float = 0.01
+    token_mark: bool = True   # also apply the token (green list) watermark while writing
+    token_delta: float = 2.0
+
+
+TOKEN_DELTA_RANGE = (0.5, 5.0)
+
+
+def validate_token_delta(value) -> float:
+    try:
+        delta = float(value)
+    except (TypeError, ValueError):
+        raise ValueError("Token strength (delta) must be a number.")
+    if not TOKEN_DELTA_RANGE[0] <= delta <= TOKEN_DELTA_RANGE[1]:
+        raise ValueError(f"Token strength (delta) must be between {TOKEN_DELTA_RANGE[0]} and {TOKEN_DELTA_RANGE[1]}.")
+    return delta
 
 
 class Engine:
@@ -105,7 +120,9 @@ class Engine:
             local = job / src.name
             shutil.copyfile(src, local)
             cfg = RewriteConfig(n_bits=s.n_bits, lmbd=s.lmbd, margin=s.margin, max_trials=s.max_trials,
-                                candidates_per_call=s.candidates, min_similarity=s.min_similarity, alpha=s.alpha)
+                                candidates_per_call=s.candidates, min_similarity=s.min_similarity, alpha=s.alpha,
+                                mode="both" if s.token_mark else "sentence",
+                                token_delta=validate_token_delta(s.token_delta))
 
             def make_generator(plan, token_cfg=None):
                 return GroundedGenerator(model, tok, plan, eval_encoder=self.eval_encoder,
@@ -133,7 +150,9 @@ class Engine:
             model, tok = self.lm
             job = self._job_dir(Path(prompt[:20] or "prompt"))
             cfg = RewriteConfig(n_bits=s.n_bits, lmbd=s.lmbd, margin=s.margin, max_trials=s.max_trials,
-                                candidates_per_call=s.candidates, alpha=s.alpha)
+                                candidates_per_call=s.candidates, alpha=s.alpha,
+                                mode="both" if s.token_mark else "sentence",
+                                token_delta=validate_token_delta(s.token_delta))
             stem = re.sub(r"[^a-z0-9]+", "_", (title or prompt).lower()).strip("_")[:40] or "generated"
 
             def make_generator(seed, token_cfg=None):
@@ -151,7 +170,7 @@ class Engine:
 
         src = check_upload(path)
         return verify_file(src, self.resolve_key(key), self.encoder, alpha=alpha, cfg=SemStampConfig(n_bits=n_bits, lmbd=lmbd),
-                           explain=True)
+                           explain=True, mode="auto")
 
 
 def check_upload(path: str | None) -> Path:
@@ -180,6 +199,43 @@ def verdict_html(check: dict, title: str = "") -> str:
     return (f"<div style='border:2px solid {color};border-radius:8px;padding:12px 16px;margin:4px 0'>{head}"
             f"<div style='font-size:1.4em;font-weight:600;color:{color}'>{word}</div>"
             f"<div style='margin-top:4px'>{html.escape(detail)}</div></div>")
+
+
+def _fmt_p(p) -> str:
+    return "n/a" if p is None else f"{p:.1e}"
+
+
+def marks_table(r: dict) -> list[list]:
+    """Three rows for the Check page: token mark, sentence mark, combined (Bonferroni)."""
+    marks = r.get("marks") or {}
+    alpha = marks.get("alpha", 0.01)
+    tok, sen = r["checks"].get("token") or {}, r["checks"].get("as_saved") or {}
+
+    def row(name, p, detail):
+        yes = "n/a" if p is None else ("yes" if p <= alpha else "no")
+        return [name, detail, _fmt_p(p), yes]
+
+    tok_detail = (f"{tok['tokens_evaluated']:.0f} tokens, {tok['green_ratio']:.0%} green"
+                  if tok.get("tokens_evaluated") is not None else str(tok.get("status", "not checked")))
+    sen_detail = (f"{sen['valid_transitions']}/{sen['evaluated_transitions']} transitions valid"
+                  if "valid_transitions" in sen else str(sen.get("status", "not checked")))
+    return [row("Token mark", marks.get("p_token"), tok_detail),
+            row("Sentence mark", marks.get("p_sentence"), sen_detail),
+            row("Combined (2 x smaller p)", marks.get("p_combined"), "Bonferroni over the two marks")]
+
+
+def best_region_html(r: dict) -> str:
+    """Callout for the strongest page/window of a long PDF (empty when there is none)."""
+    reg = r.get("best_region")
+    if not reg:
+        return ""
+    colour = "#1b7f3b" if reg.get("significant") else "#6b7a85"
+    snippet = reg.get("text", "")
+    snippet = snippet if len(snippet) <= 400 else snippet[:400] + "..."
+    return (f"<div style='border-left:4px solid {colour};padding:8px 12px;margin:6px 0;background:#f3f3f1'>"
+            f"<b>Best region:</b> page {reg['page']}, adjusted p {reg['adjusted_p']:.1e} "
+            f"({reg.get('candidate_count', '?')} windows searched)."
+            f"<div style='margin-top:4px;font-size:0.9em'>{html.escape(snippet)}</div></div>")
 
 
 def sentences_html(rows: list[dict], limit: int = 400) -> str:
@@ -403,11 +459,13 @@ def launch_style() -> dict:
 def build_ui(engine: Engine, defaults: Settings):
     import gradio as gr
 
-    def do_watermark(path, n_bits, margin, candidates, max_trials, paraphrase_check, key, progress=gr.Progress()):
+    def do_watermark(path, n_bits, margin, candidates, max_trials, paraphrase_check, token_mark, token_delta, key,
+                     progress=gr.Progress()):
         try:
             s = Settings(n_bits=int(n_bits), lmbd=defaults.lmbd, margin=float(margin), max_trials=int(max_trials),
                          candidates=int(candidates), temperature=defaults.temperature,
-                         min_similarity=defaults.min_similarity, alpha=defaults.alpha)
+                         min_similarity=defaults.min_similarity, alpha=defaults.alpha,
+                         token_mark=bool(token_mark), token_delta=validate_token_delta(token_delta))
             progress(0, desc="Loading the model (first run only)")
 
             def on_sentence(done, total):
@@ -429,10 +487,12 @@ def build_ui(engine: Engine, defaults: Settings):
         return (verdict_html(r["checks"]["as_saved"], "Check of the saved watermarked file"), summary, files,
                 checks_table(r["checks"]), review)
 
-    def do_generate(prompt, title, n_sentences, n_bits, margin, compare, key, progress=gr.Progress()):
+    def do_generate(prompt, title, n_sentences, n_bits, margin, compare, token_mark, token_delta, key,
+                    progress=gr.Progress()):
         try:
             s = Settings(n_bits=int(n_bits), lmbd=defaults.lmbd, margin=float(margin), max_trials=defaults.max_trials,
-                         candidates=defaults.candidates, temperature=defaults.temperature, alpha=defaults.alpha)
+                         candidates=defaults.candidates, temperature=defaults.temperature, alpha=defaults.alpha,
+                         token_mark=bool(token_mark), token_delta=validate_token_delta(token_delta))
             progress(0, desc="Loading the model (first run only)")
 
             def on_sentence(done, total):
@@ -464,7 +524,8 @@ def build_ui(engine: Engine, defaults: Settings):
         out.write_text(json.dumps(r, indent=2), encoding="utf-8")
         info = (f"File SHA-256 `{r['sha256'][:16]}…` · key fingerprint `{r['key_id']}` · "
                 f"{n_bits} bits, lambda {lmbd}")
-        return verdict_html(r["checks"]["as_saved"], Path(path).name), info, sentences_html(r.get("sentences", [])), str(out)
+        return (verdict_html(r["checks"]["as_saved"], Path(path).name), marks_table(r), best_region_html(r), info,
+                sentences_html(r.get("sentences", [])), str(out))
 
     from .keys import generate_key, key_file_name, key_file_text, key_id, parse_key_text
 
@@ -562,10 +623,14 @@ def build_ui(engine: Engine, defaults: Settings):
                         gen_title = gr.Textbox(label="Title (optional)")
                         gen_n = gr.Slider(6, 60, value=15, step=1, label="Number of sentences")
                         gen_compare = gr.Checkbox(value=True, label="Also write an unwatermarked version for comparison")
+                        gen_token = gr.Checkbox(value=defaults.token_mark, label="Also add token watermark")
                         with gr.Accordion("Settings", open=False):
                             gen_bits = gr.Slider(2, 6, value=defaults.n_bits, step=1, label="LSH bits")
                             gen_margin = gr.Slider(0.0, 0.03, value=defaults.margin, step=0.005,
                                                    label="Margin (official 0.02; higher is more robust but slower)")
+                            gen_delta = gr.Number(value=defaults.token_delta, minimum=TOKEN_DELTA_RANGE[0],
+                                                  maximum=TOKEN_DELTA_RANGE[1], step=0.5,
+                                                  label="Token strength delta (0.5 to 5; used with the token watermark)")
                         gen_btn = gr.Button("Generate", variant="primary")
                         gr.Markdown("The model writes one sentence at a time and keeps only sentences whose meaning "
                                     "region is valid for your key. Short texts give weak evidence: use 15 sentences or "
@@ -577,7 +642,7 @@ def build_ui(engine: Engine, defaults: Settings):
                         gen_files = gr.File(label="Downloads", file_count="multiple")
                         gen_table = gr.Dataframe(headers=["Check", "Valid", "p-value", "Detected"], label="Checks",
                                                  wrap=True, column_widths=["46%", "18%", "20%", "16%"])
-                gen_btn.click(do_generate, [gen_prompt, gen_title, gen_n, gen_bits, gen_margin, gen_compare, session_key],
+                gen_btn.click(do_generate, [gen_prompt, gen_title, gen_n, gen_bits, gen_margin, gen_compare, gen_token, gen_delta, session_key],
                               [gen_verdict, gen_summary, gen_text, gen_files, gen_table], concurrency_limit=1)
             with gr.Tab("Add watermark", id="watermark"):
                 gr.HTML(page_head("Watermark a document", "Upload a DOCX, PDF, TXT or Markdown file. Its prose is rewritten fact by fact; DOCX layout is kept."), min_height=0)
@@ -593,6 +658,10 @@ def build_ui(engine: Engine, defaults: Settings):
                             wm_trials = gr.Slider(20, 300, value=defaults.max_trials, step=10,
                                                   label="Max candidates per sentence")
                             wm_para = gr.Checkbox(value=False, label="Also test LLM paraphrase (slower)")
+                            wm_delta = gr.Number(value=defaults.token_delta, minimum=TOKEN_DELTA_RANGE[0],
+                                                 maximum=TOKEN_DELTA_RANGE[1], step=0.5,
+                                                 label="Token strength delta (0.5 to 5; used with the token watermark)")
+                        wm_token = gr.Checkbox(value=defaults.token_mark, label="Also add token watermark")
                         wm_btn = gr.Button("Add watermark", variant="primary")
                         gr.Markdown("DOCX files keep their layout; only prose paragraphs are rewritten. "
                                     "A 50-sentence document takes about 10 to 15 minutes on a Kaggle T4. "
@@ -606,7 +675,7 @@ def build_ui(engine: Engine, defaults: Settings):
                                                 column_widths=["46%", "18%", "20%", "16%"])
                         with gr.Accordion("Review: original and rewrite side by side", open=False):
                             wm_review = gr.Markdown()
-                wm_btn.click(do_watermark, [wm_file, wm_bits, wm_margin, wm_cands, wm_trials, wm_para, session_key],
+                wm_btn.click(do_watermark, [wm_file, wm_bits, wm_margin, wm_cands, wm_trials, wm_para, wm_token, wm_delta, session_key],
                              [wm_verdict, wm_summary, wm_files, wm_table, wm_review], concurrency_limit=1)
             with gr.Tab("Check for watermark", id="check"):
                 gr.HTML(page_head("Check for the watermark", "Upload any document. Every sentence is scored with your key and compared with chance."), min_height=0)
@@ -622,11 +691,15 @@ def build_ui(engine: Engine, defaults: Settings):
                         ck_btn = gr.Button("Check document", variant="primary")
                     with gr.Column(scale=2):
                         ck_verdict = gr.HTML()
+                        ck_marks = gr.Dataframe(headers=["Mark", "Evidence", "p-value", "Detected"],
+                                                label="Token mark, sentence mark and combined verdict", wrap=True,
+                                                column_widths=["30%", "36%", "18%", "16%"])
+                        ck_region = gr.HTML()
                         ck_info = gr.Markdown()
                         ck_sents = gr.HTML()
                         ck_json = gr.File(label="Full result (JSON)")
                 ck_btn.click(do_check, [ck_file, ck_bits, ck_lmbd, ck_alpha, session_key],
-                         [ck_verdict, ck_info, ck_sents, ck_json],
+                         [ck_verdict, ck_marks, ck_region, ck_info, ck_sents, ck_json],
                              concurrency_limit=4)
             with gr.Tab("Key", id="key"):
                 gr.HTML(page_head("Your watermark key", "The key decides which sentences count as valid. Use the "
