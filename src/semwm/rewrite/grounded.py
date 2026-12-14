@@ -144,7 +144,12 @@ class FactRewriter:
         from ..generation import SentenceEnd
         from ..kgw.processor import GreenListProcessor
 
-        procs = LogitsProcessorList([GreenListProcessor(self.token_cfg, temperature)]) if self.token_cfg is not None else None
+        procs = None
+        if self.token_cfg is not None:
+            cached = getattr(self, "_processor", None)     # reused so the green-mask cache carries across calls
+            if cached is None or cached.temperature != temperature:
+                cached = self._processor = GreenListProcessor(self.token_cfg, temperature)
+            procs = LogitsProcessorList([cached])
         enc = self.tokenizer(self.prompt(paragraph, fact), return_tensors="pt", add_special_tokens=False).to(self.device)
         plen = enc["input_ids"].shape[1]
         out: list[str] = []

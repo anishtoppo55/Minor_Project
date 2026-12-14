@@ -22,7 +22,8 @@ from ..common.data_io import run_header
 from ..common.text import split_sentences
 from .chain import chain_sentences, is_scorable
 from .document_io import Block, SourceDocument, read_document, write_docx, write_pdf, write_txt
-from .verify import detect_sentence_list, key_id, make_partition, sha256_file, verdict
+from .token_check import add_token_checks
+from .verify import detect_sentence_list, key_id, make_partition, mode_verdict, sha256_file
 
 STYLE = " Write in plain prose paragraphs, without a title, headings, lists or markdown."
 
@@ -106,6 +107,8 @@ def compose_document(prompt: str, out_dir: str | Path, secret_key: str, *, make_
     if "pdf" in outputs:
         checks["pdf_text"] = detect_sentence_list(chain_sentences(read_document(outputs["pdf"]).blocks),
                                                   encoder, partition, cfg.alpha)
+    add_token_checks(checks, "\n\n".join(b.text for b in read_document(outputs["docx"]).blocks if b.text.strip()),
+                     cfg.keys(secret_key)[1], cfg.token_delta, cfg.token_gamma, cfg.token_context_width, cfg.alpha)
     plain_text = None
     if compare:
         log("  generating the same prompt without the watermark (control)")
@@ -123,7 +126,7 @@ def compose_document(prompt: str, out_dir: str | Path, secret_key: str, *, make_
     report = {
         "prompt": prompt, "title": title, "requested_sentences": n_sentences, "sentences": len(result.sentences),
         "outputs": {k: {"file": Path(v).name, "sha256": sha256_file(v)} for k, v in outputs.items()},
-        "key_id": key_id(secret_key), "verdict": verdict(checks["as_saved"]), "checks": checks,
+        "key_id": key_id(secret_key), "verdict": mode_verdict(checks, cfg.mode, cfg.alpha), "checks": checks,
         "generation": gen_summary, "config": {k: getattr(cfg, k) for k in ("n_bits", "lmbd", "margin", "max_trials",
                                                                            "candidates_per_call", "alpha", "mode", "token_delta")},
         "environment": run_header(), "seconds": time.time() - t0,

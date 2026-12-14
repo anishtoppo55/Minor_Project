@@ -23,3 +23,8 @@ outputs/
 # Other local working folders
 Minor_Project/
 semantic watermark/
+
+# Hybrid measurement scratch output (regenerate with scripts/run_hybrid_eval.py)
+results/hybrid/work/
+results/hybrid/eval_cache.json
+results/hybrid/summary.json

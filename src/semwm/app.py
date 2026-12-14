@@ -201,6 +201,41 @@ def verdict_html(check: dict, title: str = "") -> str:
             f"<div style='margin-top:4px'>{html.escape(detail)}</div></div>")
 
 
+def headline_html(r: dict, title: str = "") -> str:
+    """Big verdict box. Follows the combined p of the marks present; sentence-only results use the sentence test."""
+    marks = r.get("marks") or {}
+    if r.get("mode", "sentence") == "sentence" or marks.get("p_combined") is None:
+        return verdict_html(r["checks"]["as_saved"], title)
+    pc, alpha = marks["p_combined"], marks["alpha"]
+    color, word = ("#1b7f3b", "Watermark detected") if marks["detected"] else ("#a12a2a", "No watermark detected")
+    parts = [f"{n} p {_fmt_p(marks.get(k))}" for n, k in (("token", "p_token"), ("sentence", "p_sentence"))
+             if marks.get(k) is not None]
+    detail = f"Combined p-value {pc:.2e} ({', '.join(parts)}), threshold alpha {alpha}."
+    head = f"<div style='font-size:0.9em;opacity:0.8'>{html.escape(title)}</div>" if title else ""
+    return (f"<div style='border:2px solid {color};border-radius:8px;padding:12px 16px;margin:4px 0'>{head}"
+            f"<div style='font-size:1.4em;font-weight:600;color:{color}'>{word}</div>"
+            f"<div style='margin-top:4px'>{html.escape(detail)}</div></div>")
+
+
+def generation_marks(r: dict) -> dict:
+    """Shape a watermark/generate report like a verify report so headline_html can render it."""
+    from .rewrite.verify import _p_or_none
+
+    mode, checks = (r.get("config") or {}).get("mode", "sentence"), r["checks"]
+    if mode == "sentence":
+        return {"mode": "sentence", "checks": checks}
+    from .rewrite.token_check import combined_p
+
+    tok = checks.get("token") or {}
+    p_tok = _p_or_none(tok) if tok.get("status") == "ok" else None
+    p_sen = _p_or_none(checks["as_saved"]) if mode == "both" else None
+    pc = combined_p(p_tok, p_sen)
+    alpha = checks["as_saved"].get("alpha", 0.01)
+    return {"mode": mode, "checks": checks,
+            "marks": {"p_token": p_tok, "p_sentence": p_sen, "p_combined": pc, "alpha": alpha,
+                      "detected": bool(pc is not None and pc <= alpha)}}
+
+
 def _fmt_p(p) -> str:
     return "n/a" if p is None else f"{p:.1e}"
 
@@ -256,13 +291,17 @@ def sentences_html(rows: list[dict], limit: int = 400) -> str:
 
 def checks_table(checks: dict) -> list[list]:
     names = {"as_saved": "Watermarked file (as saved)", "pdf_text": "PDF copy", "source_document": "Original (control)",
-             "wrong_key": "Wrong key (control)", "unwatermarked_same_prompt": "Same prompt, no watermark (control)"}
+             "wrong_key": "Wrong key (control)",
+             "token": "Token mark (as saved)", "token_wrong_key": "Token mark, wrong key (control)",
+             "pdf_text_token": "PDF copy, token mark", "ocr_token": "OCR copy, token mark", "unwatermarked_same_prompt": "Same prompt, no watermark (control)"}
     rows = []
     for k, c in checks.items():
         if "p_value" not in c:
             continue
         label = names.get(k, k.replace("attack:", "Attack: ").replace("paraphrase:", "LLM paraphrase "))
-        rows.append([label, f"{c['valid_transitions']}/{c['evaluated_transitions']}", f"{c['p_value']:.1e}",
+        counts = (f"{c['valid_transitions']}/{c['evaluated_transitions']}" if "valid_transitions" in c
+                  else f"{c['tokens_evaluated']:.0f} tokens, {c['green_ratio']:.0%} green")
+        rows.append([label, counts, f"{c['p_value']:.1e}",
                      "yes" if c["detected"] else "no"])
     return rows
 
@@ -541,7 +580,7 @@ def build_ui(engine: Engine, defaults: Settings):
                    f"Mean similarity to the original {r['fidelity']['mean_similarity']:.2f}. "
                    f"Settings: {s.n_bits} bits, margin {s.margin}. Key fingerprint `{r['key_id']}`.")
         review = Path(r["review_path"]).read_text(encoding="utf-8")
-        return (verdict_html(r["checks"]["as_saved"], "Check of the saved watermarked file"), summary, files,
+        return (headline_html(generation_marks(r), "Check of the saved watermarked file"), summary, files,
                 checks_table(r["checks"]), review)
 
     def do_generate(prompt, title, n_sentences, n_bits, margin, compare, token_mark, token_delta, key,
@@ -569,7 +608,7 @@ def build_ui(engine: Engine, defaults: Settings):
         text = r["text"]
         if r.get("unwatermarked_text"):
             text += "\n\n---\n\n**Same prompt without the watermark (control):**\n\n" + r["unwatermarked_text"]
-        return verdict_html(r["checks"]["as_saved"], "Check of the saved document"), summary, text, files, \
+        return headline_html(generation_marks(r), "Check of the saved document"), summary, text, files, \
             checks_table(r["checks"])
 
     def do_check(path, n_bits, lmbd, alpha, key):
@@ -581,7 +620,7 @@ def build_ui(engine: Engine, defaults: Settings):
         out.write_text(json.dumps(r, indent=2), encoding="utf-8")
         info = (f"File SHA-256 `{r['sha256'][:16]}…` · key fingerprint `{r['key_id']}` · "
                 f"{n_bits} bits, lambda {lmbd}")
-        return (verdict_html(r["checks"]["as_saved"], Path(path).name), marks_table(r), best_region_html(r), info,
+        return (headline_html(r, Path(path).name), marks_table(r), best_region_html(r), info,
                 sentences_html(r.get("sentences", [])), str(out))
 
     def do_spotify(alpha):

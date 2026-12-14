@@ -88,3 +88,15 @@ def scan_pdf_regions(path: str | Path, token_key: str, delta: float = 2.0, gamma
     scan = scanner.scan_pdf(Path(path), ocr=ocr)
     scan["best_region_summary"] = region_summary(scan)
     return scan
+
+
+def add_token_checks(checks: dict, text: str, token_key: str | None, delta: float, gamma: float,
+                     context_width: int, alpha: float) -> None:
+    """Add "token" (own key) and "token_wrong_key" (control) checks to a generation report's checks."""
+    if token_key is None:
+        return
+    try:
+        checks["token"] = token_detect(text, token_key, delta, gamma, context_width, alpha)
+        checks["token_wrong_key"] = token_detect(text, token_key + "|wrong", delta, gamma, context_width, alpha)
+    except (OSError, KeyError, ImportError) as exc:  # tokenizer files missing
+        checks["token"] = {"status": f"unavailable: {exc}"}

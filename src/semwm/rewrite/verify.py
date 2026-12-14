@@ -86,7 +86,7 @@ def verify_file(path: str | Path, secret_key: str, encoder, alpha: float = 0.01,
     p_combined = min(1, 2 * min(p_token, p_sentence)).
     """
     from ..keys import derive_subkeys
-    from .token_check import combined_p
+    from .token_check import combined_p, token_detect
 
     if mode not in ("sentence", "token", "both", "auto"):
         raise ValueError("mode must be 'sentence', 'token', 'both' or 'auto'")
@@ -116,7 +116,7 @@ def verify_file(path: str | Path, secret_key: str, encoder, alpha: float = 0.01,
     # Token mark
     token_check, p_token = None, None
     if mode in ("token", "both", "auto"):
-        from .token_check import scan_pdf_regions, token_detect
+        from .token_check import scan_pdf_regions
 
         try:
             token_check = token_detect(_plain_text(doc), token_key, token_delta, token_gamma,
@@ -138,10 +138,19 @@ def verify_file(path: str | Path, secret_key: str, encoder, alpha: float = 0.01,
     pc = report["marks"]["p_combined"]
     report["marks"]["detected"] = bool(pc is not None and pc <= alpha)
 
-    if roundtrips and sentence_check is not None:
+    token_usable = token_check is not None and token_check.get("status") in ("ok", "insufficient_evidence")
+    if roundtrips and (sentence_check is not None or token_usable):
         from ..documents.pdf_ocr import available_engine, pdf_ocr
 
         partition = make_partition(encoder, sentence_key, cfg)
+
+        def score(name: str, blocks, text: str) -> None:
+            if sentence_check is not None:
+                report["checks"][name] = detect_sentence_list(chain_sentences(blocks), encoder, partition, alpha)
+            if token_usable:
+                report["checks"][f"{name}_token"] = token_detect(text, token_key, token_delta, token_gamma,
+                                                                 token_context_width, alpha)
+
         with tempfile.TemporaryDirectory() as tmp:
             pdf = path
             if path.suffix.lower() == ".docx":
@@ -149,17 +158,20 @@ def verify_file(path: str | Path, secret_key: str, encoder, alpha: float = 0.01,
             if "pdf" in roundtrips and pdf.suffix.lower() == ".pdf":
                 # Rebuild paragraphs from the extracted text so headings and table cells
                 # do not merge into the next sentence.
-                report["checks"]["pdf_text"] = detect_sentence_list(
-                    chain_sentences(read_document(pdf).blocks), encoder, partition, alpha)
+                pdf_doc = read_document(pdf)
+                score("pdf_text", pdf_doc.blocks, _plain_text(pdf_doc))
             if "ocr" in roundtrips and pdf.suffix.lower() == ".pdf":
                 if available_engine() is None:
                     report["checks"]["ocr"] = {"status": "skipped: no OCR engine installed"}
                 else:
                     txt = Path(tmp) / "ocr.txt"
                     txt.write_text(pdf_ocr(pdf, dpi=150), encoding="utf-8")
-                    report["checks"]["ocr"] = detect_sentence_list(
-                        chain_sentences(read_document(txt).blocks), encoder, partition, alpha)
-    report["verdict"] = verdict(sentence_check) if sentence_check is not None else combined_verdict(report["marks"])
+                    ocr_doc = read_document(txt)
+                    score("ocr", ocr_doc.blocks, _plain_text(ocr_doc))
+    elif roundtrips:
+        report["checks"]["roundtrips"] = {"status": "skipped: no mark could be checked in this file"}
+    report["verdict"] = verdict(sentence_check) if mode == "sentence" and sentence_check is not None \
+        else combined_verdict(report["marks"])
     if explain:
         report["sentences"] = explain_sentences(sentences, encoder, make_partition(encoder, sentence_key, cfg))
     return report
@@ -171,6 +183,18 @@ def combined_verdict(marks: dict) -> str:
         return "INCONCLUSIVE: not enough text for any mark"
     word = "WATERMARK DETECTED" if marks["detected"] else "NOT DETECTED"
     return f"{word}: combined p = {pc:.2e}, alpha = {marks['alpha']}"
+
+
+def mode_verdict(checks: dict, mode: str, alpha: float) -> str:
+    """Headline for a generation report: the sentence test in "sentence" mode, else the combined one."""
+    if mode == "sentence":
+        return verdict(checks["as_saved"])
+    from .token_check import combined_p
+
+    p_tok = _p_or_none(checks.get("token") or {}) if (checks.get("token") or {}).get("status") == "ok" else None
+    p_sen = _p_or_none(checks["as_saved"]) if mode == "both" else None
+    pc = combined_p(p_tok, p_sen)
+    return combined_verdict({"p_combined": pc, "alpha": alpha, "detected": bool(pc is not None and pc <= alpha)})
 
 
 def verdict(check: dict) -> str:

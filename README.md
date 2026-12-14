@@ -143,6 +143,16 @@ mode, 1 of 30 wrong-key checks for the sentence test alone and 0 of 30 for the o
 35.8 (token), 35.7 (both); candidates per sentence 24.1, 1.6, 17.1. With 3 documents a rate moves in steps of 33
 points, and the documents are short, so treat these as a first indication.
 
+Known limits of the combined test. The combined p-value is a Bonferroni correction (twice the smaller p). When one mark
+is diluted, as the sentence mark is in a 30-page PDF, the correction costs detections that the strong mark would make
+alone (buried PDF: combined 1/3 for "both" files, token region test alone 3/3). The Check page therefore also shows
+the best-region callout next to the headline. In "auto" mode the sentence p is doubled for the two key tries (raw and
+derived) and the combination doubles it again; a document written without a token mark pays that factor for nothing.
+The first four tokens of each sentence are hashed against the prompt tail while generating but against the previous
+sentence when detecting, so about 4 of 20 to 30 tokens per sentence carry a bias the detector does not see. Measured
+token p-values stay at 1e-5 to 1e-15 on about 300 tokens, so this dilutes the signal and does not break it. The long
+generation measurement was not rerun after the processor was reused across `generate()` calls.
+
 ## Watermark your own documents
 
 `semwm.rewrite` rewrites a document with a SemStamp watermark and verifies it.

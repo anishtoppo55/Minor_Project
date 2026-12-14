@@ -90,8 +90,11 @@ class LMSentenceGenerator:
     def _processors(self):
         from .kgw.processor import GreenListProcessor
 
-        return LogitsProcessorList([GreenListProcessor(self.token_cfg, self.temperature)]) \
-            if self.token_cfg is not None else None
+        if self.token_cfg is None:
+            return None
+        if getattr(self, "_processor", None) is None:   # one processor keeps its green-mask cache across calls
+            self._processor = GreenListProcessor(self.token_cfg, self.temperature)
+        return LogitsProcessorList([self._processor])
 
     @torch.inference_mode()
     def candidates(self, context: Sequence[str], n: int) -> list[str]:

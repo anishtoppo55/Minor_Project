@@ -72,3 +72,38 @@ def test_scanner_best_region_finds_the_green_page():
     scan = scanner.scan_pages(pages)
     reg = region_summary(scan)
     assert reg is not None and reg["page"] == 2 and reg["adjusted_p"] < 0.01 and reg["text"]
+
+
+def test_mode_verdict_follows_the_marks():
+    from semwm.rewrite.verify import mode_verdict
+
+    sentence_bad = {"status": "ok", "p_value": 0.9, "alpha": 0.01, "detected": False, "valid_transitions": 2,
+                    "evaluated_transitions": 9, "expected_ratio": 0.25}
+    token_good = {"status": "ok", "p_value": 1e-9, "alpha": 0.01, "detected": True}
+    checks = {"as_saved": sentence_bad, "token": token_good}
+    assert mode_verdict(checks, "token", 0.01).startswith("WATERMARK DETECTED")
+    assert mode_verdict(checks, "both", 0.01).startswith("WATERMARK DETECTED")
+    assert mode_verdict(checks, "sentence", 0.01).startswith("NOT DETECTED")
+
+
+def test_token_mode_headline_uses_token_p(tmp_path, encoder, monkeypatch):
+    from semwm.rewrite import verify
+
+    monkeypatch.setattr("semwm.rewrite.token_check.token_detect",
+                        lambda *a, **k: {"status": "ok", "p_value": 0.5, "tokens_evaluated": 50,
+                                         "green_ratio": 0.5, "alpha": 0.01, "detected": False})
+    doc = tmp_path / "d.md"
+    doc.write_text("The sun rises in the east every day. Birds start singing at dawn. "
+                   "People wake up and make breakfast. Children walk to school with friends.\n")
+    r = verify.verify_file(doc, "verify-test-key-123456", encoder, mode="token", roundtrips=("pdf",), scan_regions=False)
+    assert "as_saved" in r["checks"] and "token" in r["checks"]
+    assert r["verdict"].startswith(("NOT DETECTED", "INCONCLUSIVE"))
+    assert r["marks"]["p_combined"] == 0.5
+
+
+def test_headline_html_uses_combined_p():
+    from semwm.app import headline_html
+
+    r = {"mode": "auto", "checks": {"as_saved": {"status": "insufficient_evidence"}},
+         "marks": {"p_token": 1e-9, "p_sentence": 0.9, "p_combined": 2e-9, "alpha": 0.01, "detected": True}}
+    assert "Watermark detected" in headline_html(r)

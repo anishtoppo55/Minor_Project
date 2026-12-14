@@ -98,9 +98,15 @@ def cmd_verify(args) -> None:
         print(f"{Path(path).name}: {report['verdict']}  [{bits} bits, lambda {lam}, from {source}]")
         for name, check in report["checks"].items():
             if name != "as_saved":
-                print(f"  {name}: " + (f"{check['valid_transitions']}/{check['evaluated_transitions']} valid, "
-                                       f"p = {check['p_value']:.2e}, detected = {check['detected']}"
-                                       if "p_value" in check else check.get("status", "")))
+                if "valid_transitions" in check:
+                    detail = (f"{check['valid_transitions']}/{check['evaluated_transitions']} valid, "
+                              f"p = {check['p_value']:.2e}, detected = {check['detected']}")
+                elif "p_value" in check:
+                    detail = (f"{check['tokens_evaluated']:.0f} tokens, {check['green_ratio']:.0%} green, "
+                              f"p = {check['p_value']:.2e}, detected = {check['detected']}")
+                else:
+                    detail = check.get("status", "")
+                print(f"  {name}: {detail}")
         if args.json:
             out = Path(path).with_suffix(".verify.json")
             out.write_text(json.dumps(report, indent=2), encoding="utf-8")

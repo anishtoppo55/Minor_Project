@@ -26,7 +26,8 @@ from .chain import chain_sentences, scorable_sentences
 from .document_io import Block, read_document, write_docx, write_pdf, write_txt
 from .grounded import RewritePlan, make_plan, numbers
 from ..keys import mode_keys
-from .verify import detect_sentence_list, key_id, make_partition, sha256_file, verdict
+from .token_check import add_token_checks
+from .verify import detect_sentence_list, key_id, make_partition, mode_verdict, sha256_file
 
 
 @dataclass
@@ -152,6 +153,8 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
     if "pdf" in outputs:
         checks["pdf_text"] = detect_sentence_list(chain_sentences(read_document(outputs["pdf"]).blocks),
                                                   encoder, partition, cfg.alpha)
+    add_token_checks(checks, "\n\n".join(b.text for b in saved.blocks if b.text.strip()),
+                     cfg.keys(secret_key)[1], cfg.token_delta, cfg.token_gamma, cfg.token_context_width, cfg.alpha)
     for attack in ("reorder_30", "delete_20", "synonym_10", "ocr_sim_2"):
         out = apply_attack(attack, saved_chain, seed=1)
         sents = out.sentences if out.sentences is not None else scorable_sentences(out.text)
@@ -183,7 +186,7 @@ def watermark_file(in_path: str | Path, out_dir: str | Path, secret_key: str, *,
                   "paragraphs": len(prose), "sentences": len(source_sentences)},
         "outputs": {k: {"file": Path(v).name, "sha256": sha256_file(v)} for k, v in outputs.items()},
         "key_id": key_id(secret_key),
-        "verdict": verdict(checks["as_saved"]),
+        "verdict": mode_verdict(checks, cfg.mode, cfg.alpha),
         "checks": checks,
         "generation": gen,
         "fidelity": {"mean_similarity": float(np.nanmean([f["similarity"] for f in fidelity])),
