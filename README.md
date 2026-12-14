@@ -126,8 +126,9 @@ with the same counts.
 ### Hybrid: token mark plus sentence mark
 
 On the `hybrid` branch Generate and Add watermark can also write the token (red/green list) watermark while the model
-generates, so SemStamp's sentence selection runs on candidates that already carry the token mark. The checkbox
-**Also add token watermark** is on by default; the strength delta defaults to 2.0 (`Settings.token_delta`, range
+generates, so SemStamp's sentence selection runs on candidates that already carry the token mark. The **Watermark type** selector
+(both, SemStamp only, token only; default both) appears on Generate and Add watermark, and Check has a matching
+**Watermark to check for** selector (auto-detect by default). The strength delta defaults to 2.0 (`Settings.token_delta`, range
 0.5 to 5). Two sub-keys are derived from your key file (`semwm.keys.derive_subkeys`), so existing key files keep
 working. The Check page shows token, sentence and combined rows (combined p = 2 x the smaller p, Bonferroni), and
 for PDFs a "best region" box from Parth's page/window search. Under "Examples from Parth's token watermark" two

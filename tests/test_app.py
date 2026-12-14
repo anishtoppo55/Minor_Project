@@ -108,7 +108,7 @@ def test_token_delta_validation_and_defaults():
     from semwm.app import validate_token_delta
 
     s = Settings()
-    assert s.token_mark is True and s.token_delta == 2.0
+    assert s.mark == "both" and s.token_delta == 2.0
     assert validate_token_delta("2.5") == 2.5
     for bad in (0.1, 6, "x", None):
         with pytest.raises(ValueError):
@@ -145,3 +145,42 @@ def test_bury_example_finds_target_page(tmp_path):
     path, report, truth = bury_example(tmp_path, pages=12)
     assert path.exists() and truth["page_count"] == 12
     assert report["best_region"]["page"] == truth["target_page"]
+
+
+def test_mark_selector_validation():
+    from semwm.app import CHECK_CHOICES, MARK_CHOICES, validate_mark
+
+    assert [v for _, v in MARK_CHOICES] == ["both", "sentence", "token"]
+    assert [v for _, v in CHECK_CHOICES][0] == "auto"
+    for good in ("both", "sentence", "token"):
+        assert validate_mark(good) == good
+    assert validate_mark("auto", allow_auto=True) == "auto"
+    for bad in ("auto", "x", None, True):
+        with pytest.raises(ValueError):
+            validate_mark(bad)
+
+
+@pytest.mark.skipif(not (Path(ENCODER_PATH).exists() and Path(EVAL_ENCODER_PATH).exists()),
+                    reason="encoders not downloaded")
+@pytest.mark.parametrize("mode", ["auto", "sentence", "token", "both"])
+def test_engine_check_accepts_every_mark_mode(tmp_path, mode):
+    from semwm.app import Engine
+
+    engine = Engine("test-key-for-modes-123", device="cpu", workdir=str(tmp_path))
+    doc = tmp_path / "plain.txt"
+    doc.write_text(" ".join(f"Sentence number {i} talks about the weather in town." for i in range(12)),
+                   encoding="utf-8")
+    r = engine.check(str(doc), 4, 0.25, 0.01, mode=mode)
+    assert r["mode"] == mode
+
+
+@pytest.mark.skipif(not (Path(ENCODER_PATH).exists() and Path(EVAL_ENCODER_PATH).exists()),
+                    reason="encoders not downloaded")
+def test_engine_check_rejects_unknown_mode(tmp_path):
+    from semwm.app import Engine
+
+    engine = Engine("test-key-for-modes-123", device="cpu", workdir=str(tmp_path))
+    doc = tmp_path / "plain.txt"
+    doc.write_text("One sentence here. Another one there.", encoding="utf-8")
+    with pytest.raises(ValueError):
+        engine.check(str(doc), 4, 0.25, 0.01, mode="nope")

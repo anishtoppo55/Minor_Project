@@ -144,7 +144,7 @@ On the `hybrid` branch the app can write with two watermarks at once. The token 
 section 2.1: while the model writes, a logits processor adds delta (default 2.0) to the score of every "green" token,
 where the green list depends on the previous four tokens and a secret key. The sentence mark is SemStamp, unchanged:
 its rejection sampling picks, among candidates that already carry the token mark, the one whose region is valid.
-Generate and Add watermark have an **Also add token watermark** checkbox (on by default) and a delta input.
+Generate and Add watermark have a **Watermark type** selector (both, SemStamp only or token only; default both) and a delta input. Check has a **Watermark to check for** selector (auto-detect, both, SemStamp only, token only).
 
 - **Two sub-keys.** The user's key file is expanded into one key per mark (`derive_subkeys` in `src/semwm/keys.py`),
   so existing key files keep working and one mark's key reveals nothing about the other's.
